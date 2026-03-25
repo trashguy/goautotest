@@ -1,0 +1,10 @@
+repos:
+  - repo: local
+    hooks:
+      - id: goautotest
+        name: goautotest
+        description: Generate snapshot tests for changed Go functions
+        entry: go run . run --stage ./...
+        language: system
+        types: [go]
+        pass_filenames: false

@@ -1,0 +1,8 @@
+- id: goautotest
+  name: goautotest
+  description: Generate snapshot tests for changed Go functions
+  entry: goautotest run --stage
+  language: golang
+  types: [go]
+  pass_filenames: false
+  stages: [pre-commit]
