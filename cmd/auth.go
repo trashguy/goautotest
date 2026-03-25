@@ -21,10 +21,13 @@ var authCmd = &cobra.Command{
 var authLoginCmd = &cobra.Command{
 	Use:   "login",
 	Short: "Authenticate with GitHub via OAuth device flow",
-	Long: `Opens a browser-based login flow. You'll get a code to enter at github.com.
-The token is stored in ~/.config/goautotest/auth.json (owner-only permissions).
+	Long: `Authenticates with GitHub using the same OAuth flow as Copilot plugins.
+You'll get a code to enter at github.com/login/device.
 
-This token is used by the 'github' backend for the generate command.`,
+After login, the 'copilot' backend is available with access to Claude
+and other models through your Copilot subscription.
+
+Token is stored in ~/.config/goautotest/auth.json (owner-only permissions).`,
 	RunE: runAuthLogin,
 }
 
@@ -50,7 +53,7 @@ func init() {
 func runAuthLogin(cmd *cobra.Command, args []string) error {
 	clientID := os.Getenv("GOAUTOTEST_GITHUB_CLIENT_ID")
 	if clientID == "" {
-		clientID = auth.DefaultClientID
+		clientID = auth.CopilotClientID
 	}
 
 	fmt.Println("Requesting device code...")
@@ -82,11 +85,22 @@ func runAuthLogin(cmd *cobra.Command, args []string) error {
 		user = "unknown"
 	}
 
+	// Verify Copilot access
+	fmt.Println("Verifying Copilot access...")
+	_, copilotErr := auth.GetCopilotToken(token.AccessToken)
+
 	if err := auth.SaveToken(token.AccessToken, token.Scope, user); err != nil {
 		return fmt.Errorf("saving token: %w", err)
 	}
 
 	fmt.Printf("\nAuthenticated as %s\n", user)
+	if copilotErr != nil {
+		fmt.Printf("Warning: Copilot access not available (%v)\n", copilotErr)
+		fmt.Println("The token works for GitHub Models API but not Copilot.")
+		fmt.Println("Make sure your account has an active Copilot subscription.")
+	} else {
+		fmt.Println("Copilot access verified — Claude models available.")
+	}
 	fmt.Println("Token saved to ~/.config/goautotest/auth.json")
 	return nil
 }
@@ -110,7 +124,15 @@ func runAuthStatus(cmd *cobra.Command, args []string) error {
 	}
 
 	fmt.Printf("Logged in as %s\n", user)
-	fmt.Printf("Scopes: %s\n", stored.Scope)
+
+	// Check Copilot access
+	_, copilotErr := auth.GetCopilotToken(stored.GitHubToken)
+	if copilotErr == nil {
+		fmt.Println("Copilot: active (Claude models available)")
+	} else {
+		fmt.Println("Copilot: not available (GitHub Models API only)")
+	}
+
 	// Mask token for display
 	token := stored.GitHubToken
 	if len(token) > 8 {

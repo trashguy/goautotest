@@ -1,4 +1,6 @@
-// Package auth implements GitHub OAuth device flow authentication.
+// Package auth implements GitHub OAuth device flow authentication
+// with Copilot token exchange, matching the pattern used by
+// GitHub Copilot plugins (VS Code, Vim/Neovim, OpenCode, etc).
 package auth
 
 import (
@@ -12,10 +14,10 @@ import (
 	"time"
 )
 
-// Default GitHub OAuth App client ID.
-// Users can register their own at https://github.com/settings/developers
-// and set GOAUTOTEST_GITHUB_CLIENT_ID to override.
-const DefaultClientID = "Ov23liJHnUMZHELqMdcv"
+// CopilotClientID is the GitHub Copilot Vim/Neovim plugin OAuth App client ID.
+// This is the same client ID used by open-source Copilot integrations.
+// It grants access to the Copilot API (which hosts Claude and other models).
+const CopilotClientID = "Iv1.b507a08c87ecfe98"
 
 // DeviceCodeResponse is the initial response from the device flow.
 type DeviceCodeResponse struct {
@@ -26,11 +28,20 @@ type DeviceCodeResponse struct {
 	Interval        int    `json:"interval"`
 }
 
-// TokenResponse is the successful auth response.
-type TokenResponse struct {
+// OAuthTokenResponse is the GitHub OAuth token response.
+type OAuthTokenResponse struct {
 	AccessToken string `json:"access_token"`
 	TokenType   string `json:"token_type"`
 	Scope       string `json:"scope"`
+}
+
+// CopilotTokenResponse is the Copilot session token response.
+type CopilotTokenResponse struct {
+	Token     string `json:"token"`
+	ExpiresAt int64  `json:"expires_at"`
+	Endpoints struct {
+		API string `json:"api"`
+	} `json:"endpoints"`
 }
 
 // RequestDeviceCode initiates the GitHub device flow.
@@ -71,7 +82,7 @@ func RequestDeviceCode(clientID string) (*DeviceCodeResponse, error) {
 }
 
 // PollForToken polls GitHub until the user authorizes or the code expires.
-func PollForToken(ctx context.Context, clientID string, deviceCode string, interval int) (*TokenResponse, error) {
+func PollForToken(ctx context.Context, clientID string, deviceCode string, interval int) (*OAuthTokenResponse, error) {
 	if interval < 5 {
 		interval = 5
 	}
@@ -90,12 +101,46 @@ func PollForToken(ctx context.Context, clientID string, deviceCode string, inter
 			if token != nil {
 				return token, nil
 			}
-			// nil token, nil error = still pending, keep polling
 		}
 	}
 }
 
-func checkToken(clientID, deviceCode string) (*TokenResponse, error) {
+// GetCopilotToken exchanges a GitHub OAuth token for a Copilot session token.
+// This is the same flow used by Copilot plugins to access Claude and other models.
+func GetCopilotToken(githubToken string) (*CopilotTokenResponse, error) {
+	req, err := http.NewRequest("GET", "https://api.github.com/copilot_internal/v2/token", nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Authorization", "token "+githubToken)
+	req.Header.Set("Accept", "application/json")
+	req.Header.Set("User-Agent", "goautotest/1.0")
+
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("requesting copilot token: %w", err)
+	}
+	defer resp.Body.Close()
+
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, fmt.Errorf("reading response: %w", err)
+	}
+
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("copilot token request failed (%d): %s\n"+
+			"Make sure your GitHub account has an active Copilot subscription.", resp.StatusCode, body)
+	}
+
+	var ctr CopilotTokenResponse
+	if err := json.Unmarshal(body, &ctr); err != nil {
+		return nil, fmt.Errorf("parsing copilot token: %w", err)
+	}
+
+	return &ctr, nil
+}
+
+func checkToken(clientID, deviceCode string) (*OAuthTokenResponse, error) {
 	data := url.Values{
 		"client_id":   {clientID},
 		"device_code": {deviceCode},
@@ -125,13 +170,12 @@ func checkToken(clientID, deviceCode string) (*TokenResponse, error) {
 		return nil, fmt.Errorf("parsing response: %w", err)
 	}
 
-	// Check for errors
 	if errCode, ok := raw["error"].(string); ok {
 		switch errCode {
 		case "authorization_pending":
 			return nil, nil // keep polling
 		case "slow_down":
-			return nil, nil // keep polling (we'll naturally slow down next tick)
+			return nil, nil
 		case "expired_token":
 			return nil, fmt.Errorf("device code expired — please try again")
 		case "access_denied":
@@ -142,15 +186,14 @@ func checkToken(clientID, deviceCode string) (*TokenResponse, error) {
 		}
 	}
 
-	// Success
 	accessToken, _ := raw["access_token"].(string)
 	if accessToken == "" {
 		return nil, fmt.Errorf("unexpected response: %s", body)
 	}
 
-	return &TokenResponse{
+	return &OAuthTokenResponse{
 		AccessToken: accessToken,
-		TokenType:   raw["token_type"].(string),
+		TokenType:   fmt.Sprintf("%v", raw["token_type"]),
 		Scope:       fmt.Sprintf("%v", raw["scope"]),
 	}, nil
 }

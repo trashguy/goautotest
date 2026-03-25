@@ -23,9 +23,10 @@ var generateCmd = &cobra.Command{
 	Long: `Analyzes exported functions via AST, sends signatures to an LLM to generate
 adversarial test inputs, and writes _test.go files. Does NOT predict outputs.
 
-Backends (auto-detected from env vars, or set with --backend):
-  github   GitHub Models API (GITHUB_TOKEN) — works in GitHub Actions
-  anthropic  Anthropic API (ANTHROPIC_API_KEY)
+Backends (auto-detected, or set with --backend):
+  copilot    GitHub Copilot API — uses 'goautotest auth login' token
+  github     GitHub Models API  — uses GITHUB_TOKEN env var
+  anthropic  Anthropic API      — uses ANTHROPIC_API_KEY env var
 
 Run 'goautotest record' after generating to capture golden snapshots.`,
 	Args: cobra.MinimumNArgs(1),
@@ -34,7 +35,7 @@ Run 'goautotest record' after generating to capture golden snapshots.`,
 
 func init() {
 	generateCmd.Flags().StringVar(&generateModel, "model", "", "Model to use (default depends on backend)")
-	generateCmd.Flags().StringVar(&generateBackend, "backend", "", "Backend: 'github' or 'anthropic' (auto-detected if empty)")
+	generateCmd.Flags().StringVar(&generateBackend, "backend", "", "Backend: 'copilot', 'github', or 'anthropic' (auto-detected if empty)")
 	generateCmd.Flags().BoolVar(&generateForce, "force", false, "Regenerate even if signature hasn't changed")
 	rootCmd.AddCommand(generateCmd)
 }
@@ -108,36 +109,47 @@ func resolveBackend() (generator.InputGenerator, error) {
 
 	// Auto-detect if not specified
 	if backend == "" {
-		if os.Getenv("GITHUB_TOKEN") != "" {
+		if stored, _ := auth.LoadToken(); stored != nil && stored.GitHubToken != "" {
+			backend = "copilot"
+		} else if os.Getenv("GITHUB_TOKEN") != "" {
 			backend = "github"
 		} else if os.Getenv("ANTHROPIC_API_KEY") != "" {
 			backend = "anthropic"
-		} else if stored, _ := auth.LoadToken(); stored != nil && stored.GitHubToken != "" {
-			backend = "github"
 		} else {
 			return nil, fmt.Errorf("no backend configured. Either:\n" +
-				"  goautotest auth login  (OAuth login — recommended)\n" +
+				"  goautotest auth login  (OAuth → Copilot — recommended)\n" +
 				"  GITHUB_TOKEN env var   (for GitHub Actions)\n" +
 				"  ANTHROPIC_API_KEY      (for Anthropic API)")
 		}
 	}
 
 	switch backend {
-	case "github":
+	case "copilot":
 		token := os.Getenv("GITHUB_TOKEN")
 		if token == "" {
-			// Fall back to stored OAuth token
 			if stored, _ := auth.LoadToken(); stored != nil && stored.GitHubToken != "" {
 				token = stored.GitHubToken
 				fmt.Printf("Using stored OAuth token (logged in as %s)\n", stored.User)
 			}
 		}
 		if token == "" {
-			return nil, fmt.Errorf("no GitHub token available. Run 'goautotest auth login' or set GITHUB_TOKEN")
+			return nil, fmt.Errorf("no GitHub token available. Run 'goautotest auth login' first")
 		}
 		model := generateModel
 		if model == "" {
-			model = "openai/gpt-4.1" // default; swap to "anthropic/claude-sonnet-4" when available
+			model = "claude-sonnet-4"
+		}
+		fmt.Printf("Model: %s\n", model)
+		return generator.NewCopilot(token, model), nil
+
+	case "github":
+		token := os.Getenv("GITHUB_TOKEN")
+		if token == "" {
+			return nil, fmt.Errorf("GITHUB_TOKEN environment variable is required for github backend")
+		}
+		model := generateModel
+		if model == "" {
+			model = "openai/gpt-4o"
 		}
 		fmt.Printf("Model: %s\n", model)
 		return generator.NewGitHubModels(token, model), nil
@@ -154,7 +166,7 @@ func resolveBackend() (generator.InputGenerator, error) {
 		return generator.NewAnthropic(apiKey, model), nil
 
 	default:
-		return nil, fmt.Errorf("unknown backend %q (use 'github' or 'anthropic')", backend)
+		return nil, fmt.Errorf("unknown backend %q (use 'copilot', 'github', or 'anthropic')", backend)
 	}
 }
 
