@@ -116,7 +116,14 @@ Respond with ONLY a JSON array. Each element must have:
 - "name": short descriptive test case name (snake_case)
 - "inputs": object mapping parameter names to values
 
+CRITICAL: Output must be valid, parseable JSON. Rules:
+- All string values must be literal JSON strings. NO code expressions like "a".repeat(N).
+- If you need a long string, write it out literally (e.g., "aaaaaaaaaa") or keep it short.
+- NO JavaScript, NO Python, NO code of any kind in the JSON.
+- NO trailing commas, NO comments.
+
 For parameters of type context.Context, omit them (the test harness injects context.Background()).
+For parameters of type testing.T or *testing.T, omit them (injected by the test harness).
 For struct types, provide JSON objects matching the struct fields.
 For pointer types, provide the pointed-to value (null for nil pointer).
 For slice types, provide JSON arrays.
@@ -128,7 +135,8 @@ Example response format:
 ` + "```json\n" + `[
   {"name": "empty_input", "inputs": {"s": ""}},
   {"name": "valid_basic", "inputs": {"s": "hello"}},
-  {"name": "unicode", "inputs": {"s": "日本語"}}
+  {"name": "unicode", "inputs": {"s": "日本語"}},
+  {"name": "long_string", "inputs": {"s": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}}
 ]
 ` + "```\n")
 

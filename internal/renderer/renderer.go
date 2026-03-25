@@ -50,6 +50,9 @@ func New() *Renderer {
 				if p.TypeStr == "context.Context" {
 					continue
 				}
+				if p.TypeStr == "*testing.T" || p.TypeStr == "testing.T" {
+					continue
+				}
 				if p.Kind == "func" || p.Kind == "chan" || p.Kind == "interface" {
 					continue
 				}
@@ -65,6 +68,8 @@ func New() *Renderer {
 			for _, p := range fn.Params {
 				if p.TypeStr == "context.Context" {
 					args = append(args, "context.Background()")
+				} else if p.TypeStr == "*testing.T" || p.TypeStr == "testing.T" {
+					args = append(args, "t")
 				} else if p.Kind == "func" || p.Kind == "chan" || p.Kind == "interface" {
 					args = append(args, "nil")
 				} else {
@@ -103,10 +108,12 @@ func New() *Renderer {
 			return strings.Join(args, ", ")
 		},
 		"exportedName": exportedName,
-		"structField": func(p analysis.ParamInfo) string {
-			return fmt.Sprintf("%s %s", exportedName(p.Name), localType(p.TypeStr))
+		"structField": func(pkgPath string, p analysis.ParamInfo) string {
+			return fmt.Sprintf("%s %s", exportedName(p.Name), localType(p.TypeStr, pkgPath))
 		},
-		"localType": localType,
+		"localType": func(typeStr string, pkgPath string) string {
+			return localType(typeStr, pkgPath)
+		},
 		"lower":     strings.ToLower,
 	}
 
@@ -116,11 +123,13 @@ func New() *Renderer {
 
 // RenderTestFile generates and writes a _test.go file for the given function.
 func (r *Renderer) RenderTestFile(pkg analysis.PackageInfo, fn analysis.FuncInfo, cases []generator.TestCase) error {
+	isSelfTest := fn.PackagePath == "goautotest/internal/snapshot"
 	data := templateData{
-		Package:  pkg.Name,
-		Func:     fn,
-		Cases:    cases,
-		Imports:  computeImports(fn),
+		Package:    pkg.Name,
+		Func:       fn,
+		Cases:      cases,
+		Imports:    computeImports(fn),
+		IsSelfTest: isSelfTest,
 	}
 
 	var buf bytes.Buffer
@@ -148,23 +157,77 @@ func (r *Renderer) RenderTestFile(pkg analysis.PackageInfo, fn analysis.FuncInfo
 }
 
 type templateData struct {
-	Package string
-	Func    analysis.FuncInfo
-	Cases   []generator.TestCase
-	Imports []string
+	Package    string
+	Func       analysis.FuncInfo
+	Cases      []generator.TestCase
+	Imports    []string
+	IsSelfTest bool // true when testing goautotest's own snapshot package
 }
 
 func computeImports(fn analysis.FuncInfo) []string {
 	imports := map[string]bool{
-		"testing":  true,
-		"fmt":      true,
-		"encoding/json": true,
-		"goautotest/internal/snapshot": true,
+		"testing": true,
 	}
 
+	// Only add snapshot/fmt if we'll actually emit the snapshot call (not receivers, not self-test)
+	isReceiver := fn.Receiver != nil
+	isSelfTest := fn.PackagePath == "goautotest/internal/snapshot"
+	if !isReceiver && !isSelfTest {
+		imports["goautotest/internal/snapshot"] = true
+		imports["fmt"] = true // used by panic recovery
+	}
+
+	// For receiver methods, the body is just t.Skip — but we still need imports
+	// for the input struct fields if there are testable params
+	if isReceiver {
+		receiverImports := map[string]bool{"testing": true}
+		hasParams := false
+		for _, p := range fn.Params {
+			if p.TypeStr == "context.Context" || p.TypeStr == "*testing.T" || p.TypeStr == "testing.T" {
+				continue
+			}
+			if p.Kind == "func" || p.Kind == "chan" || p.Kind == "interface" {
+				continue
+			}
+			hasParams = true
+			if pkg := extractImportPath(p.TypeStr); pkg != "" && pkg != fn.PackagePath {
+				receiverImports[pkg] = true
+			}
+		}
+		if hasParams {
+			receiverImports["encoding/json"] = true
+		}
+		var result []string
+		for imp := range receiverImports {
+			result = append(result, imp)
+		}
+		return result
+	}
+
+	// Check if we have testable params (need json + input struct)
+	hasTestableParams := false
 	for _, p := range fn.Params {
 		if p.TypeStr == "context.Context" {
 			imports["context"] = true
+			continue
+		}
+		if p.Kind == "func" || p.Kind == "chan" || p.Kind == "interface" {
+			continue
+		}
+		if p.TypeStr == "*testing.T" || p.TypeStr == "testing.T" {
+			continue
+		}
+		hasTestableParams = true
+	}
+
+	if hasTestableParams {
+		imports["encoding/json"] = true
+	}
+
+	// Check if any param types are from other packages
+	for _, p := range fn.Params {
+		if pkg := extractImportPath(p.TypeStr); pkg != "" && pkg != fn.PackagePath {
+			imports[pkg] = true
 		}
 	}
 
@@ -175,6 +238,27 @@ func computeImports(fn analysis.FuncInfo) []string {
 	return result
 }
 
+// extractImportPath pulls the import path from a fully qualified type like
+// "goautotest/internal/analysis.FuncInfo" → "goautotest/internal/analysis"
+func extractImportPath(typeStr string) string {
+	// Strip pointer/slice prefixes
+	s := typeStr
+	for strings.HasPrefix(s, "*") || strings.HasPrefix(s, "[]") {
+		if strings.HasPrefix(s, "*") {
+			s = s[1:]
+		} else {
+			s = s[2:]
+		}
+	}
+	if !strings.Contains(s, "/") {
+		return ""
+	}
+	if idx := strings.LastIndex(s, "."); idx >= 0 {
+		return s[:idx]
+	}
+	return ""
+}
+
 func exportedName(name string) string {
 	if name == "" {
 		return "V"
@@ -183,11 +267,11 @@ func exportedName(name string) string {
 	return strings.ToUpper(name[:1]) + name[1:]
 }
 
-// localType strips the full module path from types that belong to the same package.
-// e.g., "*goautotest/testdata/examplepkg.Email" → "*Email"
-//       "goautotest/testdata/examplepkg.UserRequest" → "UserRequest"
+// localType converts a fully qualified type to its shortest usable form in the given package.
+// For same-package types: "goautotest/internal/analysis.FuncInfo" → "FuncInfo" (when in analysis pkg)
+// For cross-package types: "goautotest/internal/analysis.FuncInfo" → "analysis.FuncInfo" (when in generator pkg)
 // Keeps stdlib types like "context.Context" as-is.
-func localType(typeStr string) string {
+func localType(typeStr string, currentPkgPath string) string {
 	// Handle pointer/slice prefixes
 	prefix := ""
 	s := typeStr
@@ -202,10 +286,21 @@ func localType(typeStr string) string {
 	}
 
 	// If it contains a slash, it's a fully qualified type (not stdlib)
-	// Strip everything up to and including the last dot
 	if strings.Contains(s, "/") {
 		if idx := strings.LastIndex(s, "."); idx >= 0 {
-			return prefix + s[idx+1:]
+			pkgPath := s[:idx]
+			typeName := s[idx+1:]
+			if pkgPath == currentPkgPath {
+				// Same package — just the type name
+				return prefix + typeName
+			}
+			// Different package — keep pkg.TypeName
+			// Extract short package name from path
+			shortPkg := pkgPath
+			if slashIdx := strings.LastIndex(pkgPath, "/"); slashIdx >= 0 {
+				shortPkg = pkgPath[slashIdx+1:]
+			}
+			return prefix + shortPkg + "." + typeName
 		}
 	}
 
@@ -224,12 +319,14 @@ import (
 )
 
 {{- $fn := .Func}}
+{{- $pkgPath := $fn.PackagePath}}
 {{- $params := testableParams $fn.Params}}
+{{- $selfTest := .IsSelfTest}}
 
 {{if gt (len $params) 0}}
 type {{$fn.TestFuncName}}_input struct {
 {{- range $params}}
-	{{structField .}} ` + "`" + `json:"{{.Name}}"` + "`" + `
+	{{structField $pkgPath .}} ` + "`" + `json:"{{.Name}}"` + "`" + `
 {{- end}}
 }
 {{end}}
@@ -268,6 +365,9 @@ func {{$fn.TestFuncName}}(t *testing.T) {
 			// TODO: initialize receiver
 			// var receiver {{if $fn.Receiver.Pointer}}*{{end}}{{$fn.Receiver.TypeName}}
 			t.Skip("receiver initialization required — implement and remove this skip")
+{{else if $selfTest}}
+			{{resultVars $fn}}{{$fn.Name}}({{callArgs $fn}})
+			_ = {{snapshotArgs $fn}}
 {{else}}
 			defer func() {
 				if r := recover(); r != nil {
