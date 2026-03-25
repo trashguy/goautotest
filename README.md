@@ -11,7 +11,8 @@ A Go test generation tool that uses AST analysis to discover exported functions 
 - [Quick Start](#quick-start)
   - [Install](#install)
   - [Authenticate](#authenticate)
-  - [Generate, Record, Test](#generate-record-test)
+  - [Set Up Pre-Commit Hook](#set-up-pre-commit-hook)
+  - [Or Run Manually](#or-run-manually)
   - [Override Model or Backend](#override-model-or-backend)
 - [Excluding Functions](#excluding-functions)
   - [Inline Directive](#inline-directive)
@@ -92,12 +93,28 @@ export ANTHROPIC_API_KEY=sk-ant-...    # Anthropic API
 export GITHUB_TOKEN=ghp_...            # GitHub Models API
 ```
 
-### Generate, Record, Test
+### Set Up Pre-Commit Hook
 
 ```bash
-goautotest generate ./...    # AI picks adversarial inputs → _test.go files
-goautotest record ./...      # run tests, capture real outputs → .snap.json
-go test ./...                # verify against snapshots (CI runs this)
+goautotest hook install
+```
+
+Now when you commit `.go` files, the hook automatically:
+1. Checks which functions changed
+2. Generates tests for stale/missing functions only
+3. Records golden snapshots
+4. Stages snapshot changes with your commit
+
+### Or Run Manually
+
+```bash
+goautotest run ./...           # check → generate → record (all-in-one)
+goautotest run --stage ./...   # same, plus git add snapshots
+
+# Or step by step:
+goautotest generate ./...      # AI picks adversarial inputs → _test.go files
+goautotest record ./...        # run tests, capture real outputs → .snap.json
+go test ./...                  # verify against snapshots
 ```
 
 ### Override Model or Backend
@@ -208,7 +225,8 @@ All config can be set via flags (`--model`, `--backend`), env vars (`GOAUTOTEST_
 
 ## GitHub Actions
 
-Run committed tests (no API key needed):
+Snapshots are committed by the pre-commit hook. CI just regenerates the test files
+(gitignored) and runs them against the committed snapshots:
 
 ```yaml
 name: Tests
@@ -221,36 +239,16 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: '1.23'
-      - run: go test ./...
-```
-
-Regenerate tests on a schedule:
-
-```yaml
-  regenerate:
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      pull-requests: write
-    env:
-      GOAUTOTEST_BACKEND: github
-      GOAUTOTEST_MODEL: openai/gpt-4o
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version: '1.23'
-      - run: go install goautotest@latest
-      - run: goautotest generate ./...
+      - name: Generate test files
+        run: go run . generate --force ./...
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      - run: goautotest record ./...
+          GOAUTOTEST_BACKEND: github
+          GOAUTOTEST_MODEL: openai/gpt-4o
       - run: go test ./...
-      - uses: peter-evans/create-pull-request@v6
-        with:
-          title: "Update auto-generated tests"
-          branch: goautotest/update
 ```
+
+No snapshot generation in CI. No commits from CI. The dev owns the snapshots via pre-commit.
 
 ## Project Structure
 
@@ -263,6 +261,8 @@ goautotest/
 │   ├── generate.go                  # AST walk → AI → _test.go (batched)
 │   ├── record.go                    # go test with UPDATE_SNAPSHOTS=true
 │   ├── check.go                     # staleness detection via signature hash
+│   ├── run.go                       # all-in-one: check → generate → record → stage
+│   ├── hook.go                      # pre-commit hook install/uninstall
 │   ├── auth.go                      # OAuth device flow (login/status/logout)
 │   └── config.go                    # persistent config (model, backend)
 ├── internal/
@@ -293,14 +293,23 @@ goautotest auth login                Authenticate via GitHub OAuth device flow
 goautotest auth status               Show current auth state
 goautotest auth logout               Remove stored token
 
+goautotest run [packages]            Check, generate, record in one step
+  --stage                            Stage snapshot changes with git add
+
+goautotest hook install              Install pre-commit hook
+goautotest hook uninstall            Remove pre-commit hook
+
 goautotest generate [packages]       Generate test files with AI-picked inputs
   --backend string                   Backend: copilot, github, or anthropic
   --model string                     Model override (default depends on backend)
   --force                            Regenerate even if signature hasn't changed
 
 goautotest record [packages]         Run tests and capture golden snapshots
+goautotest check [packages]          Check for stale or missing tests (exit 1 if stale)
 
-goautotest check [packages]          Check for stale or missing tests
+goautotest auth login                Authenticate via GitHub OAuth device flow
+goautotest auth status               Show current auth state
+goautotest auth logout               Remove stored token
 
 goautotest config set <key> <value>  Set persistent config (model, backend)
 goautotest config get [key]          Show config values
