@@ -104,10 +104,26 @@ func runGenerate(cmd *cobra.Command, args []string) error {
 	return nil
 }
 
-func resolveBackend() (generator.InputGenerator, error) {
-	backend := generateBackend
+// resolveModel returns the model to use.
+// Priority: --model flag > GOAUTOTEST_MODEL env > per-backend default.
+func resolveModel(backendDefault string) string {
+	if generateModel != "" {
+		return generateModel
+	}
+	if env := os.Getenv("GOAUTOTEST_MODEL"); env != "" {
+		return env
+	}
+	return backendDefault
+}
 
-	// Auto-detect if not specified
+func resolveBackend() (generator.InputGenerator, error) {
+	// Priority: --backend flag > GOAUTOTEST_BACKEND env > auto-detect
+	backend := generateBackend
+	if backend == "" {
+		backend = os.Getenv("GOAUTOTEST_BACKEND")
+	}
+
+	// Auto-detect if still not specified
 	if backend == "" {
 		if stored, _ := auth.LoadToken(); stored != nil && stored.GitHubToken != "" {
 			backend = "copilot"
@@ -135,10 +151,7 @@ func resolveBackend() (generator.InputGenerator, error) {
 		if token == "" {
 			return nil, fmt.Errorf("no GitHub token available. Run 'goautotest auth login' first")
 		}
-		model := generateModel
-		if model == "" {
-			model = "claude-sonnet-4"
-		}
+		model := resolveModel("claude-sonnet-4")
 		fmt.Printf("Model: %s\n", model)
 		return generator.NewCopilot(token, model), nil
 
@@ -147,10 +160,7 @@ func resolveBackend() (generator.InputGenerator, error) {
 		if token == "" {
 			return nil, fmt.Errorf("GITHUB_TOKEN environment variable is required for github backend")
 		}
-		model := generateModel
-		if model == "" {
-			model = "openai/gpt-4o"
-		}
+		model := resolveModel("openai/gpt-4o")
 		fmt.Printf("Model: %s\n", model)
 		return generator.NewGitHubModels(token, model), nil
 
@@ -159,10 +169,7 @@ func resolveBackend() (generator.InputGenerator, error) {
 		if apiKey == "" {
 			return nil, fmt.Errorf("ANTHROPIC_API_KEY environment variable is required for anthropic backend")
 		}
-		model := generateModel
-		if model == "" {
-			model = "claude-sonnet-4-20250514"
-		}
+		model := resolveModel("claude-sonnet-4-20250514")
 		return generator.NewAnthropic(apiKey, model), nil
 
 	default:
