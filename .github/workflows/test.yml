@@ -1,4 +1,5 @@
 name: goautotest
+# Generates snapshot tests for Go packages using AI
 
 on:
   push:
