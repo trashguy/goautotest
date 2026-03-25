@@ -1,26 +1,68 @@
-name: Tests
+name: goautotest
 
 on:
   push:
     branches: [main, master]
+    paths:
+      - '**/*.go'
+      - 'go.mod'
+      - 'go.sum'
   pull_request:
+    paths:
+      - '**/*.go'
+      - 'go.mod'
+      - 'go.sum'
+
+permissions:
+  contents: write
 
 jobs:
-  test:
+  autotest:
     runs-on: ubuntu-latest
+    env:
+      GOAUTOTEST_BACKEND: github
+      GOAUTOTEST_MODEL: openai/gpt-4o
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref || github.ref_name }}
+          token: ${{ secrets.GITHUB_TOKEN }}
+
       - uses: actions/setup-go@v5
         with:
           go-version: '1.23'
 
-      # Snapshots are committed. Test files are regenerated from signatures.
-      - name: Generate test files
-        run: go run . generate --force ./...
+      # Cache test files across pushes
+      - name: Cache generated tests
+        uses: actions/cache@v4
+        with:
+          path: '**/*_autotest_test.go'
+          key: goautotest-${{ hashFiles('**/*.go', '!**/*_test.go') }}
+
+      # Scan, generate, record
+      - name: Scan for external resources
+        run: go run . scan --write ./...
+
+      - name: Generate tests
+        run: go run . generate ./...
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GOAUTOTEST_BACKEND: github
-          GOAUTOTEST_MODEL: openai/gpt-4o
+
+      - name: Record snapshots
+        run: go run . record ./...
 
       - name: Run tests
         run: go test ./...
+
+      # Commit snapshots back to the branch
+      - name: Commit snapshots
+        run: |
+          git config user.name "goautotest[bot]"
+          git config user.email "goautotest[bot]@users.noreply.github.com"
+          git add .goautotest/snapshots/ .goautotestignore
+          if git diff --cached --quiet; then
+            echo "No snapshot changes"
+          else
+            git commit -m "Update golden snapshots [goautotest]"
+            git push
+          fi
