@@ -1,10 +1,12 @@
 package analysis
 
 import (
+	"bufio"
 	"crypto/sha256"
 	"fmt"
 	"go/ast"
 	"go/token"
+	"os"
 	"path/filepath"
 	"strings"
 
@@ -125,6 +127,9 @@ func WalkPackages(patterns []string) ([]PackageInfo, error) {
 		return nil, fmt.Errorf("loading packages: %w", err)
 	}
 
+	// Load ignore patterns from .goautotestignore
+	ignorePatterns := loadIgnorePatterns()
+
 	var result []PackageInfo
 	for _, pkg := range pkgs {
 		// Report load errors but don't skip entirely
@@ -156,7 +161,18 @@ func WalkPackages(patterns []string) ([]PackageInfo, error) {
 					continue
 				}
 
+				// Check for //goautotest:skip directive
+				if hasSkipDirective(fn) {
+					continue
+				}
+
 				fi := extractFunc(pkg, fn, filename)
+
+				// Check against ignore patterns
+				if isIgnored(fi, ignorePatterns) {
+					continue
+				}
+
 				pi.Functions = append(pi.Functions, fi)
 			}
 		}
@@ -167,6 +183,108 @@ func WalkPackages(patterns []string) ([]PackageInfo, error) {
 	}
 
 	return result, nil
+}
+
+// hasSkipDirective checks if a function has a //goautotest:skip comment.
+func hasSkipDirective(fn *ast.FuncDecl) bool {
+	if fn.Doc == nil {
+		return false
+	}
+	for _, comment := range fn.Doc.List {
+		if strings.Contains(comment.Text, "goautotest:skip") {
+			return true
+		}
+	}
+	return false
+}
+
+// loadIgnorePatterns reads .goautotestignore from the working directory
+// and any parent directories (like .gitignore). Each line is a glob pattern.
+// Lines starting with # are comments. Empty lines are ignored.
+//
+// Pattern format:
+//
+//	FuncName           — matches function by name
+//	pkg/path/*         — matches all functions in a package
+//	*Token*            — matches any function containing "Token"
+//	auth/*             — matches all functions in packages ending with "auth"
+//	auth/Poll*         — matches functions starting with "Poll" in auth packages
+func loadIgnorePatterns() []string {
+	var patterns []string
+
+	// Walk up from cwd looking for .goautotestignore files
+	dir, err := os.Getwd()
+	if err != nil {
+		return nil
+	}
+
+	for {
+		path := filepath.Join(dir, ".goautotestignore")
+		if p := readIgnoreFile(path); len(p) > 0 {
+			patterns = append(patterns, p...)
+		}
+
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			break
+		}
+		dir = parent
+	}
+
+	return patterns
+}
+
+func readIgnoreFile(path string) []string {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil
+	}
+	defer f.Close()
+
+	var patterns []string
+	scanner := bufio.NewScanner(f)
+	for scanner.Scan() {
+		line := strings.TrimSpace(scanner.Text())
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		patterns = append(patterns, line)
+	}
+	return patterns
+}
+
+// isIgnored checks if a function matches any ignore pattern.
+// Patterns can match against:
+//   - Just the function name: "FuncName" or "*Token*"
+//   - Package-qualified: "auth/*" or "auth/Poll*"
+//   - Full path: "internal/auth/Poll*"
+func isIgnored(fn FuncInfo, patterns []string) bool {
+	qualName := fn.QualifiedName() // "TypeName.FuncName" or "FuncName"
+
+	for _, pattern := range patterns {
+		// Try matching against just the function/method name
+		if matched, _ := filepath.Match(pattern, qualName); matched {
+			return true
+		}
+		if matched, _ := filepath.Match(pattern, fn.Name); matched {
+			return true
+		}
+
+		// Try matching against pkgname/funcname
+		if strings.Contains(pattern, "/") {
+			pkgFunc := fn.Package + "/" + qualName
+			if matched, _ := filepath.Match(pattern, pkgFunc); matched {
+				return true
+			}
+			// Also try with full package path segments
+			// e.g., "internal/auth/Poll*" matches against "internal/auth/PollForToken"
+			fullPath := fn.PackagePath + "/" + qualName
+			if matched, _ := filepath.Match(pattern, fullPath); matched {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func extractFunc(pkg *packages.Package, fn *ast.FuncDecl, filename string) FuncInfo {

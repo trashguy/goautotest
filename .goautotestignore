@@ -1,0 +1,8 @@
+# Functions that make network calls — can't be tested with mock inputs
+*Token*
+Request*
+Poll*
+GetCopilot*
+
+# Functions with complex internal types that don't JSON-serialize well
+*RenderTestFile*
