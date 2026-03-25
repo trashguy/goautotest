@@ -22,7 +22,6 @@ A Go test generation tool that uses AST analysis to discover exported functions 
 - [Batch Generation](#batch-generation)
 - [Backends](#backends)
 - [GitHub Actions](#github-actions)
-- [Project Structure](#project-structure)
 - [CLI Reference](#cli-reference)
 - [Supported Types](#supported-types)
 
@@ -181,9 +180,14 @@ func Divide(a, b int) (int, int, error) {
 goautotest produces a `divide_autotest_test.go` with adversarial inputs and a golden snapshot per test case:
 
 ```
-__snapshots__/TestAutotest_Divide__basic_division.snap.json   → {"values": [3, 1]}
-__snapshots__/TestAutotest_Divide__divide_by_zero.snap.json   → {"values": [0, 0], "error": "division by zero"}
-__snapshots__/TestAutotest_Divide__min_int_edge.snap.json     → {"values": [-9223372036854775808, 0]}
+.goautotest/snapshots/examplepkg/TestAutotest_Divide__basic_division.snap.json
+  → {"values": [3, 1]}
+
+.goautotest/snapshots/examplepkg/TestAutotest_Divide__divide_by_zero.snap.json
+  → {"values": [0, 0], "error": "division by zero"}
+
+.goautotest/snapshots/examplepkg/TestAutotest_Divide__min_int_edge.snap.json
+  → {"values": [-9223372036854775808, 0]}
 ```
 
 Panics are caught and recorded as snapshot errors:
@@ -250,49 +254,9 @@ jobs:
 
 No snapshot generation in CI. No commits from CI. The dev owns the snapshots via pre-commit.
 
-## Project Structure
-
-```
-goautotest/
-├── main.go                          # CLI entry point
-├── .goautotestignore                # glob patterns to skip functions
-├── cmd/
-│   ├── root.go                      # cobra root command
-│   ├── generate.go                  # AST walk → AI → _test.go (batched)
-│   ├── record.go                    # go test with UPDATE_SNAPSHOTS=true
-│   ├── check.go                     # staleness detection via signature hash
-│   ├── run.go                       # all-in-one: check → generate → record → stage
-│   ├── hook.go                      # pre-commit hook install/uninstall
-│   ├── auth.go                      # OAuth device flow (login/status/logout)
-│   └── config.go                    # persistent config (model, backend)
-├── internal/
-│   ├── analysis/
-│   │   └── walker.go                # go/ast + go/types, skip directives, ignore patterns
-│   ├── auth/
-│   │   ├── oauth.go                 # GitHub OAuth device flow + Copilot token exchange
-│   │   ├── store.go                 # token persistence (~/.config/goautotest/)
-│   │   └── config.go                # persistent config storage
-│   ├── generator/
-│   │   ├── generator.go             # interface, batch prompt, JSON parsing
-│   │   ├── copilot.go               # Copilot API backend (batch-enabled)
-│   │   ├── anthropic.go             # Anthropic API backend
-│   │   └── github_models.go         # GitHub Models backend (OpenAI-compatible)
-│   ├── renderer/
-│   │   ├── renderer.go              # Go template → _test.go files
-│   │   └── renderer_test.go         # unit tests for rendering
-│   └── snapshot/
-│       └── snapshot.go              # golden file record/compare
-└── testdata/examplepkg/             # example target package
-    └── example.go                   # 4 exported functions for testing
-```
-
 ## CLI Reference
 
 ```
-goautotest auth login                Authenticate via GitHub OAuth device flow
-goautotest auth status               Show current auth state
-goautotest auth logout               Remove stored token
-
 goautotest run [packages]            Check, generate, record in one step
   --stage                            Stage snapshot changes with git add
 
