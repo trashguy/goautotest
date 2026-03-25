@@ -10,3 +10,12 @@ LoadConfig
 
 # Functions with complex internal types that don't JSON-serialize well
 *RenderTestFile*
+
+# External resource access (detected by goautotest scan)
+RequestDeviceCode
+GetCopilotToken
+SaveToken
+ClearToken
+GitHubModelsGenerator.GenerateInputs
+Renderer.RenderTestFile
+Match
