@@ -373,14 +373,14 @@ func {{$fn.TestFuncName}}(t *testing.T) {
 {{else}}
 			defer func() {
 				if r := recover(); r != nil {
-					snapshot.Match(t, snapshot.SnapshotDir(), snapshot.Result{
+					snapshot.Match(t, "{{$fn.PackagePath}}", snapshot.Result{
 						Error: fmt.Sprintf("panic: %v", r),
 					})
 				}
 			}()
 
 			{{resultVars $fn}}{{$fn.Name}}({{callArgs $fn}})
-			snapshot.Match(t, snapshot.SnapshotDir(), snapshot.NewResult({{snapshotArgs $fn}}))
+			snapshot.Match(t, "{{$fn.PackagePath}}", snapshot.NewResult({{snapshotArgs $fn}}))
 {{end}}
 		})
 	}

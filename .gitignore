@@ -10,6 +10,10 @@ goautotest
 *.out
 coverage.html
 
+# Generated test files (regenerated at test time, not committed)
+# Snapshots in .goautotest/snapshots/ ARE committed (they show behavioral changes)
+*_autotest_test.go
+
 # IDE
 .idea/
 .vscode/

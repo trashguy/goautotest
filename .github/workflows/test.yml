@@ -8,47 +8,52 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref || github.ref_name }}
+          token: ${{ secrets.GITHUB_TOKEN }}
+
       - uses: actions/setup-go@v5
         with:
           go-version: '1.23'
 
-      # Cache generated test files and snapshots.
-      # Key is based on hash of all non-test .go source files.
-      # If source hasn't changed, tests don't need regeneration.
-      - name: Hash source files
-        id: source-hash
-        run: |
-          find . -name '*.go' ! -name '*_test.go' ! -path './vendor/*' -print0 \
-            | sort -z | xargs -0 sha256sum | sha256sum | cut -d' ' -f1 \
-            > /tmp/source-hash.txt
-          echo "hash=$(cat /tmp/source-hash.txt)" >> "$GITHUB_OUTPUT"
+      # Check if tests need regeneration
+      - name: Check staleness
+        id: check
+        continue-on-error: true
+        run: go run . check ./...
 
-      - name: Cache generated tests
-        id: test-cache
-        uses: actions/cache@v4
-        with:
-          path: |
-            **/*_autotest_test.go
-            **/__snapshots__
-          key: goautotest-${{ steps.source-hash.outputs.hash }}
-
-      # Only regenerate if cache missed (source files changed)
+      # Generate + record only if stale or missing
       - name: Generate tests
-        if: steps.test-cache.outputs.cache-hit != 'true'
+        if: steps.check.outcome == 'failure'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GOAUTOTEST_BACKEND: github
           GOAUTOTEST_MODEL: openai/gpt-4o
-        run: |
-          go run . generate ./...
+        run: go run . generate ./...
 
       - name: Record snapshots
-        if: steps.test-cache.outputs.cache-hit != 'true'
-        run: |
-          go run . record ./...
+        if: steps.check.outcome == 'failure'
+        run: go run . record ./...
 
-      # Always run tests (whether from cache or freshly generated)
+      # Commit updated snapshots back to the branch
+      # (test files are gitignored, only snapshots are tracked)
+      - name: Commit snapshots
+        if: steps.check.outcome == 'failure'
+        run: |
+          git config user.name "goautotest[bot]"
+          git config user.email "goautotest[bot]@users.noreply.github.com"
+          git add .goautotest/snapshots/
+          if git diff --cached --quiet; then
+            echo "No snapshot changes to commit"
+          else
+            git commit -m "Update golden snapshots [goautotest]"
+            git push
+          fi
+
+      # Always run tests
       - name: Run tests
         run: go test ./...

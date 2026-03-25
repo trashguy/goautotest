@@ -2,6 +2,8 @@
 //
 // In record mode (UPDATE_SNAPSHOTS=true), it writes actual outputs to .snap.json files.
 // In test mode (default), it compares actual outputs against the stored snapshots.
+//
+// Snapshots are stored in .goautotest/snapshots/<package-path>/ at the project root.
 package snapshot
 
 import (
@@ -10,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -40,11 +43,14 @@ func NewResult(values ...any) Result {
 
 // Match compares the actual result against the golden snapshot file.
 // If UPDATE_SNAPSHOTS=true, it writes the actual result as the new snapshot.
-func Match(t *testing.T, snapDir string, actual Result) {
+//
+// pkgPath is the Go import path of the package under test (e.g., "goautotest/internal/auth").
+// Snapshots are stored at <project-root>/.goautotest/snapshots/<pkgPath>/<testName>.snap.json.
+func Match(t *testing.T, pkgPath string, actual Result) {
 	t.Helper()
 
-	// Build snapshot path: __snapshots__/<TestName>.snap.json
-	dir := filepath.Join(snapDir, "__snapshots__")
+	root := findProjectRoot()
+	dir := filepath.Join(root, ".goautotest", "snapshots", filepath.FromSlash(pkgPath))
 	name := sanitizeTestName(t.Name()) + ".snap.json"
 	snapPath := filepath.Join(dir, name)
 
@@ -94,7 +100,6 @@ func Match(t *testing.T, snapDir string, actual Result) {
 func sanitizeTestName(name string) string {
 	name = strings.ReplaceAll(name, "/", "__")
 	name = strings.ReplaceAll(name, " ", "_")
-	// Remove characters that are problematic in filenames
 	replacer := strings.NewReplacer(
 		"<", "", ">", "", ":", "", "\"", "",
 		"|", "", "?", "", "*", "",
@@ -102,14 +107,31 @@ func sanitizeTestName(name string) string {
 	return replacer.Replace(name)
 }
 
-// SnapshotDir returns the directory to use for snapshots, relative to the
-// test file's location. This is called from generated tests.
-func SnapshotDir() string {
-	// Generated tests pass "." which resolves to the package directory
-	// when running go test.
-	dir, err := os.Getwd()
-	if err != nil {
-		panic(fmt.Sprintf("snapshot: cannot get working directory: %v", err))
-	}
-	return dir
+var (
+	projectRoot     string
+	projectRootOnce sync.Once
+)
+
+// findProjectRoot walks up from cwd looking for go.mod.
+func findProjectRoot() string {
+	projectRootOnce.Do(func() {
+		dir, err := os.Getwd()
+		if err != nil {
+			panic(fmt.Sprintf("snapshot: cannot get working directory: %v", err))
+		}
+		for {
+			if _, err := os.Stat(filepath.Join(dir, "go.mod")); err == nil {
+				projectRoot = dir
+				return
+			}
+			parent := filepath.Dir(dir)
+			if parent == dir {
+				// Fallback to cwd if no go.mod found
+				projectRoot, _ = os.Getwd()
+				return
+			}
+			dir = parent
+		}
+	})
+	return projectRoot
 }
