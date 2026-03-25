@@ -1,0 +1,46 @@
+# Binaries
+goautotest
+*.exe
+*.dll
+*.so
+*.dylib
+
+# Test artifacts
+*.test
+*.out
+coverage.html
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Go
+vendor/
+
+# API keys and secrets
+.env
+.env.*
+*.env
+.envrc
+.secret*
+secrets/
+credentials/
+*.key
+*.pem
+*.p12
+
+# Claude / Anthropic secrets
+.claude_api_key
+.anthropic_key
+ANTHROPIC_API_KEY
+claude-config.json
+
+# Claude Code
+.claude/

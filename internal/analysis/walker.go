@@ -1,0 +1,342 @@
+package analysis
+
+import (
+	"crypto/sha256"
+	"fmt"
+	"go/ast"
+	"go/token"
+	"path/filepath"
+	"strings"
+
+	"golang.org/x/tools/go/packages"
+)
+
+// FuncInfo describes an exported function or method extracted via AST + go/types.
+type FuncInfo struct {
+	Package     string       // package name
+	PackagePath string       // full import path
+	PackageDir  string       // directory on disk
+	Name        string       // function name
+	Receiver    *ReceiverInfo
+	Params      []ParamInfo
+	Results     []ResultInfo
+	Doc         string // godoc comment
+	Filename    string
+	Line        int
+	SignatureHash string
+}
+
+// ReceiverInfo describes a method receiver.
+type ReceiverInfo struct {
+	Name     string
+	TypeName string
+	Pointer  bool
+}
+
+// ParamInfo describes a function parameter with resolved type information.
+type ParamInfo struct {
+	Name    string
+	TypeStr string // fully qualified type string, e.g. "context.Context", "*UserRequest"
+	// Underlying kind for the generator to reason about
+	Kind string // "basic", "struct", "slice", "map", "interface", "pointer", "func", "chan", "array"
+}
+
+// ResultInfo describes a return value.
+type ResultInfo struct {
+	Name    string
+	TypeStr string
+	IsError bool
+}
+
+// PackageInfo groups functions from a single package.
+type PackageInfo struct {
+	Name      string
+	Path      string
+	Dir       string
+	Functions []FuncInfo
+}
+
+// QualifiedName returns "TypeName.FuncName" for methods or "FuncName" for functions.
+func (f FuncInfo) QualifiedName() string {
+	if f.Receiver != nil {
+		return f.Receiver.TypeName + "." + f.Name
+	}
+	return f.Name
+}
+
+// TestFuncName returns the Go test function name, e.g. "TestAutotest_ParseEmail"
+// or "TestAutotest_UserService_CreateUser".
+func (f FuncInfo) TestFuncName() string {
+	if f.Receiver != nil {
+		return "TestAutotest_" + f.Receiver.TypeName + "_" + f.Name
+	}
+	return "TestAutotest_" + f.Name
+}
+
+// SignatureString returns a canonical string representation of the function signature
+// used for hashing and staleness detection.
+func (f FuncInfo) SignatureString() string {
+	var b strings.Builder
+	if f.Receiver != nil {
+		if f.Receiver.Pointer {
+			b.WriteString("(*")
+			b.WriteString(f.Receiver.TypeName)
+			b.WriteString(").")
+		} else {
+			b.WriteString("(")
+			b.WriteString(f.Receiver.TypeName)
+			b.WriteString(").")
+		}
+	}
+	b.WriteString(f.Name)
+	b.WriteString("(")
+	for i, p := range f.Params {
+		if i > 0 {
+			b.WriteString(", ")
+		}
+		b.WriteString(p.TypeStr)
+	}
+	b.WriteString(") (")
+	for i, r := range f.Results {
+		if i > 0 {
+			b.WriteString(", ")
+		}
+		b.WriteString(r.TypeStr)
+	}
+	b.WriteString(")")
+	return b.String()
+}
+
+func computeSignatureHash(sig string) string {
+	h := sha256.Sum256([]byte(sig))
+	return fmt.Sprintf("%x", h[:8])
+}
+
+// WalkPackages loads the specified Go packages and extracts all exported
+// function/method signatures using go/ast and go/types.
+func WalkPackages(patterns []string) ([]PackageInfo, error) {
+	cfg := &packages.Config{
+		Mode: packages.NeedName | packages.NeedFiles | packages.NeedSyntax |
+			packages.NeedTypes | packages.NeedTypesInfo,
+	}
+
+	pkgs, err := packages.Load(cfg, patterns...)
+	if err != nil {
+		return nil, fmt.Errorf("loading packages: %w", err)
+	}
+
+	var result []PackageInfo
+	for _, pkg := range pkgs {
+		// Report load errors but don't skip entirely
+		for _, e := range pkg.Errors {
+			fmt.Printf("  warning: %s: %v\n", pkg.PkgPath, e)
+		}
+		if pkg.Types == nil {
+			continue
+		}
+
+		pi := PackageInfo{
+			Name: pkg.Name,
+			Path: pkg.PkgPath,
+		}
+		if len(pkg.GoFiles) > 0 {
+			pi.Dir = filepath.Dir(pkg.GoFiles[0])
+		}
+
+		for i, file := range pkg.Syntax {
+			filename := pkg.GoFiles[i]
+			// Skip test files
+			if strings.HasSuffix(filename, "_test.go") {
+				continue
+			}
+
+			for _, decl := range file.Decls {
+				fn, ok := decl.(*ast.FuncDecl)
+				if !ok || !fn.Name.IsExported() {
+					continue
+				}
+
+				fi := extractFunc(pkg, fn, filename)
+				pi.Functions = append(pi.Functions, fi)
+			}
+		}
+
+		if len(pi.Functions) > 0 {
+			result = append(result, pi)
+		}
+	}
+
+	return result, nil
+}
+
+func extractFunc(pkg *packages.Package, fn *ast.FuncDecl, filename string) FuncInfo {
+	fi := FuncInfo{
+		Package:     pkg.Name,
+		PackagePath: pkg.PkgPath,
+		PackageDir:  filepath.Dir(filename),
+		Name:        fn.Name.Name,
+		Filename:    filename,
+		Line:        pkg.Fset.Position(fn.Pos()).Line,
+	}
+
+	// Doc comment
+	if fn.Doc != nil {
+		fi.Doc = fn.Doc.Text()
+	}
+
+	// Receiver
+	if fn.Recv != nil && len(fn.Recv.List) > 0 {
+		recv := fn.Recv.List[0]
+		ri := &ReceiverInfo{}
+		if len(recv.Names) > 0 {
+			ri.Name = recv.Names[0].Name
+		}
+		ri.TypeName, ri.Pointer = extractReceiverType(recv.Type)
+		fi.Receiver = ri
+	}
+
+	// Parameters
+	if fn.Type.Params != nil {
+		fi.Params = extractFields(pkg, fn.Type.Params)
+	}
+
+	// Results
+	if fn.Type.Results != nil {
+		for _, field := range fn.Type.Results.List {
+			typeStr := resolveTypeString(pkg, field.Type)
+			ri := ResultInfo{
+				TypeStr: typeStr,
+				IsError: typeStr == "error",
+			}
+			if len(field.Names) > 0 {
+				ri.Name = field.Names[0].Name
+			}
+			// If field has multiple names, duplicate
+			if len(field.Names) <= 1 {
+				fi.Results = append(fi.Results, ri)
+			} else {
+				for _, name := range field.Names {
+					r := ri
+					r.Name = name.Name
+					fi.Results = append(fi.Results, r)
+				}
+			}
+		}
+	}
+
+	sig := fi.SignatureString()
+	fi.SignatureHash = computeSignatureHash(sig)
+
+	return fi
+}
+
+func extractFields(pkg *packages.Package, fields *ast.FieldList) []ParamInfo {
+	var params []ParamInfo
+	for _, field := range fields.List {
+		typeStr := resolveTypeString(pkg, field.Type)
+		kind := classifyType(field.Type)
+		if len(field.Names) == 0 {
+			// Unnamed parameter
+			params = append(params, ParamInfo{TypeStr: typeStr, Kind: kind})
+		} else {
+			for _, name := range field.Names {
+				params = append(params, ParamInfo{
+					Name:    name.Name,
+					TypeStr: typeStr,
+					Kind:    kind,
+				})
+			}
+		}
+	}
+	return params
+}
+
+func resolveTypeString(pkg *packages.Package, expr ast.Expr) string {
+	// Use go/types for accurate type resolution
+	if pkg.TypesInfo != nil {
+		if tv, ok := pkg.TypesInfo.Types[expr]; ok {
+			return tv.Type.String()
+		}
+	}
+	// Fallback: use token-based approach
+	return exprToString(pkg.Fset, expr)
+}
+
+func exprToString(fset *token.FileSet, expr ast.Expr) string {
+	switch e := expr.(type) {
+	case *ast.Ident:
+		return e.Name
+	case *ast.SelectorExpr:
+		return exprToString(fset, e.X) + "." + e.Sel.Name
+	case *ast.StarExpr:
+		return "*" + exprToString(fset, e.X)
+	case *ast.ArrayType:
+		if e.Len == nil {
+			return "[]" + exprToString(fset, e.Elt)
+		}
+		return "[...]" + exprToString(fset, e.Elt)
+	case *ast.MapType:
+		return "map[" + exprToString(fset, e.Key) + "]" + exprToString(fset, e.Value)
+	case *ast.InterfaceType:
+		return "interface{}"
+	case *ast.Ellipsis:
+		return "..." + exprToString(fset, e.Elt)
+	default:
+		return fmt.Sprintf("%T", expr)
+	}
+}
+
+func extractReceiverType(expr ast.Expr) (typeName string, pointer bool) {
+	switch e := expr.(type) {
+	case *ast.StarExpr:
+		name, _ := extractReceiverType(e.X)
+		return name, true
+	case *ast.Ident:
+		return e.Name, false
+	case *ast.IndexExpr:
+		// Generic type T[P]
+		name, _ := extractReceiverType(e.X)
+		return name, false
+	case *ast.IndexListExpr:
+		// Generic type T[P1, P2]
+		name, _ := extractReceiverType(e.X)
+		return name, false
+	default:
+		return fmt.Sprintf("%T", expr), false
+	}
+}
+
+func classifyType(expr ast.Expr) string {
+	switch e := expr.(type) {
+	case *ast.Ident:
+		switch e.Name {
+		case "bool", "string", "int", "int8", "int16", "int32", "int64",
+			"uint", "uint8", "uint16", "uint32", "uint64",
+			"float32", "float64", "complex64", "complex128",
+			"byte", "rune", "uintptr", "error":
+			return "basic"
+		}
+		return "named"
+	case *ast.StarExpr:
+		return "pointer"
+	case *ast.ArrayType:
+		if e.Len == nil {
+			return "slice"
+		}
+		return "array"
+	case *ast.MapType:
+		return "map"
+	case *ast.InterfaceType:
+		return "interface"
+	case *ast.FuncType:
+		return "func"
+	case *ast.ChanType:
+		return "chan"
+	case *ast.SelectorExpr:
+		return "named"
+	case *ast.Ellipsis:
+		return "slice" // variadic
+	default:
+		return "unknown"
+	}
+}
