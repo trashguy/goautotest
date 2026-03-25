@@ -18,9 +18,13 @@ type TestCase struct {
 	Skip   string         `json:"skip,omitempty"` // reason to skip, if any
 }
 
-// InputGenerator generates test inputs for a function.
+// BatchResult maps function qualified names to their test cases.
+type BatchResult map[string][]TestCase
+
+// InputGenerator generates test inputs for functions.
 type InputGenerator interface {
 	GenerateInputs(ctx context.Context, fn analysis.FuncInfo) ([]TestCase, error)
+	GenerateBatch(ctx context.Context, fns []analysis.FuncInfo) (BatchResult, error)
 	Name() string
 }
 
@@ -39,28 +43,54 @@ func parseTestCases(responseText string) ([]TestCase, error) {
 	return cases, nil
 }
 
-// buildPrompt creates the prompt for adversarial input generation.
+// parseBatchResult extracts batched test cases keyed by function name.
+func parseBatchResult(responseText string) (BatchResult, error) {
+	if responseText == "" {
+		return nil, fmt.Errorf("empty response from LLM")
+	}
+
+	jsonStr := extractJSONObject(responseText)
+	var result BatchResult
+	if err := json.Unmarshal([]byte(jsonStr), &result); err != nil {
+		return nil, fmt.Errorf("parsing batch response JSON: %w\nRaw response:\n%s", err, responseText)
+	}
+
+	return result, nil
+}
+
+// buildPrompt creates the prompt for a single function.
 func buildPrompt(fn analysis.FuncInfo) string {
 	var b strings.Builder
+	b.WriteString(promptPreamble)
+	writeFuncSignature(&b, fn)
+	b.WriteString(promptResponseSingle)
+	return b.String()
+}
 
-	b.WriteString(`You are generating test inputs for a Go function. Your job is to pick INPUTS ONLY.
-Do NOT predict or guess the function's output. The test framework will record actual outputs separately.
+// buildBatchPrompt creates a prompt for multiple functions in the same package.
+func buildBatchPrompt(fns []analysis.FuncInfo) string {
+	var b strings.Builder
+	b.WriteString(promptPreamble)
 
-Focus on:
-- Boundary conditions (zero values, empty strings, nil, max values, off-by-one)
-- Adversarial inputs (malformed data, injection attempts, unicode edge cases)
-- Spec edge cases (valid-but-unusual values per the function's implied contract)
-- Error-triggering inputs (values likely to cause validation failures or errors)
-- Happy path (at least 1-2 normal, realistic inputs)
+	for i, fn := range fns {
+		if i > 0 {
+			b.WriteString("\n---\n\n")
+		}
+		fmt.Fprintf(&b, "### Function %d: `%s`\n\n", i+1, fn.QualifiedName())
+		writeFuncSignature(&b, fn)
+	}
 
-`)
+	b.WriteString(promptResponseBatch(fns))
+	return b.String()
+}
 
-	b.WriteString("## Function Signature\n\n```go\n")
+func writeFuncSignature(b *strings.Builder, fn analysis.FuncInfo) {
+	b.WriteString("```go\n")
 	if fn.Receiver != nil {
 		if fn.Receiver.Pointer {
-			fmt.Fprintf(&b, "func (r *%s) ", fn.Receiver.TypeName)
+			fmt.Fprintf(b, "func (r *%s) ", fn.Receiver.TypeName)
 		} else {
-			fmt.Fprintf(&b, "func (r %s) ", fn.Receiver.TypeName)
+			fmt.Fprintf(b, "func (r %s) ", fn.Receiver.TypeName)
 		}
 	} else {
 		b.WriteString("func ")
@@ -72,7 +102,7 @@ Focus on:
 			b.WriteString(", ")
 		}
 		if p.Name != "" {
-			fmt.Fprintf(&b, "%s %s", p.Name, p.TypeStr)
+			fmt.Fprintf(b, "%s %s", p.Name, p.TypeStr)
 		} else {
 			b.WriteString(p.TypeStr)
 		}
@@ -85,7 +115,7 @@ Focus on:
 				b.WriteString(", ")
 			}
 			if r.Name != "" {
-				fmt.Fprintf(&b, "%s %s", r.Name, r.TypeStr)
+				fmt.Fprintf(b, "%s %s", r.Name, r.TypeStr)
 			} else {
 				b.WriteString(r.TypeStr)
 			}
@@ -95,59 +125,116 @@ Focus on:
 	b.WriteString("\n```\n\n")
 
 	if fn.Doc != "" {
-		b.WriteString("## Documentation\n\n")
 		b.WriteString(fn.Doc)
-		b.WriteString("\n\n")
+		b.WriteString("\n")
 	}
 
-	b.WriteString("## Parameter Details\n\n")
+	// Parameter details
+	hasParams := false
 	for _, p := range fn.Params {
 		if p.TypeStr == "context.Context" {
-			continue // Skip context params
+			continue
 		}
-		fmt.Fprintf(&b, "- `%s` (type: `%s`, kind: %s)\n", p.Name, p.TypeStr, p.Kind)
+		if !hasParams {
+			b.WriteString("Parameters:\n")
+			hasParams = true
+		}
+		fmt.Fprintf(b, "- `%s` (%s, %s)\n", p.Name, p.TypeStr, p.Kind)
 	}
+	b.WriteString("\n")
+}
 
-	b.WriteString(`
+const promptPreamble = `You are generating test inputs for Go functions. Your job is to pick INPUTS ONLY.
+Do NOT predict or guess function outputs. The test framework records actual outputs separately.
 
-## Response Format
+Focus on:
+- Boundary conditions (zero values, empty strings, nil, max values, off-by-one)
+- Adversarial inputs (malformed data, injection attempts, unicode edge cases)
+- Spec edge cases (valid-but-unusual values per the function's implied contract)
+- Error-triggering inputs (values likely to cause validation failures or errors)
+- Happy path (at least 1-2 normal, realistic inputs)
 
-Respond with ONLY a JSON array. Each element must have:
-- "name": short descriptive test case name (snake_case)
-- "inputs": object mapping parameter names to values
-
-CRITICAL: Output must be valid, parseable JSON. Rules:
+CRITICAL JSON rules:
 - All string values must be literal JSON strings. NO code expressions like "a".repeat(N).
-- If you need a long string, write it out literally (e.g., "aaaaaaaaaa") or keep it short.
-- NO JavaScript, NO Python, NO code of any kind in the JSON.
+- NO JavaScript, NO Python, NO code of any kind in the JSON values.
 - NO trailing commas, NO comments.
+- For context.Context params, omit them (test harness injects context.Background()).
+- For testing.T params, omit them (injected by test harness).
+- For struct types, provide JSON objects matching struct fields.
+- For pointer types, provide the value or null for nil.
 
-For parameters of type context.Context, omit them (the test harness injects context.Background()).
-For parameters of type testing.T or *testing.T, omit them (injected by the test harness).
-For struct types, provide JSON objects matching the struct fields.
-For pointer types, provide the pointed-to value (null for nil pointer).
-For slice types, provide JSON arrays.
-For interface types, provide null (the test will handle mock setup).
+`
 
-Generate 5-10 test cases. Respond with ONLY the JSON array, no explanation.
+const promptResponseSingle = `Generate 5-10 test cases. Respond with ONLY a JSON array, no explanation.
 
-Example response format:
+Example:
 ` + "```json\n" + `[
   {"name": "empty_input", "inputs": {"s": ""}},
   {"name": "valid_basic", "inputs": {"s": "hello"}},
-  {"name": "unicode", "inputs": {"s": "日本語"}},
-  {"name": "long_string", "inputs": {"s": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}}
+  {"name": "unicode", "inputs": {"s": "日本語"}}
 ]
-` + "```\n")
+` + "```\n"
 
+func promptResponseBatch(fns []analysis.FuncInfo) string {
+	var b strings.Builder
+	b.WriteString(`Generate 5-10 test cases PER function. Respond with ONLY a JSON object
+keyed by function name (use the exact names below), no explanation.
+
+Expected keys: `)
+
+	for i, fn := range fns {
+		if i > 0 {
+			b.WriteString(", ")
+		}
+		fmt.Fprintf(&b, "`%s`", fn.QualifiedName())
+	}
+
+	b.WriteString("\n\nExample:\n")
+	b.WriteString("```json\n")
+	b.WriteString("{\n")
+	b.WriteString(`  "FuncA": [`)
+	b.WriteString("\n")
+	b.WriteString(`    {"name": "empty", "inputs": {"x": ""}},`)
+	b.WriteString("\n")
+	b.WriteString(`    {"name": "valid", "inputs": {"x": "hello"}}`)
+	b.WriteString("\n")
+	b.WriteString("  ],\n")
+	b.WriteString(`  "FuncB": [`)
+	b.WriteString("\n")
+	b.WriteString(`    {"name": "zero", "inputs": {"n": 0}},`)
+	b.WriteString("\n")
+	b.WriteString(`    {"name": "negative", "inputs": {"n": -1}}`)
+	b.WriteString("\n")
+	b.WriteString("  ]\n")
+	b.WriteString("}\n")
+	b.WriteString("```\n")
 	return b.String()
 }
 
-// extractJSON finds JSON array content, handling optional markdown code fences.
+// extractJSON finds a JSON array in the response.
 func extractJSON(s string) string {
-	s = strings.TrimSpace(s)
+	s = stripCodeFences(s)
+	start := strings.Index(s, "[")
+	end := strings.LastIndex(s, "]")
+	if start >= 0 && end > start {
+		return s[start : end+1]
+	}
+	return s
+}
 
-	// Strip markdown code fences
+// extractJSONObject finds a JSON object in the response.
+func extractJSONObject(s string) string {
+	s = stripCodeFences(s)
+	start := strings.Index(s, "{")
+	end := strings.LastIndex(s, "}")
+	if start >= 0 && end > start {
+		return s[start : end+1]
+	}
+	return s
+}
+
+func stripCodeFences(s string) string {
+	s = strings.TrimSpace(s)
 	if strings.HasPrefix(s, "```") {
 		lines := strings.SplitN(s, "\n", 2)
 		if len(lines) > 1 {
@@ -157,15 +244,5 @@ func extractJSON(s string) string {
 			s = s[:idx]
 		}
 	}
-
-	s = strings.TrimSpace(s)
-
-	// Find the JSON array
-	start := strings.Index(s, "[")
-	end := strings.LastIndex(s, "]")
-	if start >= 0 && end > start {
-		return s[start : end+1]
-	}
-
-	return s
+	return strings.TrimSpace(s)
 }

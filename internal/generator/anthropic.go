@@ -52,3 +52,16 @@ func (g *AnthropicGenerator) GenerateInputs(ctx context.Context, fn analysis.Fun
 
 	return parseTestCases(responseText)
 }
+
+func (g *AnthropicGenerator) GenerateBatch(ctx context.Context, fns []analysis.FuncInfo) (BatchResult, error) {
+	// Fallback: call individually
+	result := make(BatchResult)
+	for _, fn := range fns {
+		cases, err := g.GenerateInputs(ctx, fn)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", fn.QualifiedName(), err)
+		}
+		result[fn.QualifiedName()] = cases
+	}
+	return result, nil
+}

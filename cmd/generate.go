@@ -70,7 +70,6 @@ func runGenerate(cmd *cobra.Command, args []string) error {
 	for _, pkg := range pkgs {
 		fmt.Printf("\nPackage: %s\n", pkg.Name)
 
-		// Filter to functions that need generation (unless --force)
 		funcs := pkg.Functions
 		if !generateForce {
 			funcs = filterStale(pkg)
@@ -81,21 +80,47 @@ func runGenerate(cmd *cobra.Command, args []string) error {
 			continue
 		}
 
+		funcNames := make([]string, len(funcs))
+		for i, fn := range funcs {
+			funcNames[i] = fn.QualifiedName()
+		}
+		fmt.Printf("  Generating tests for %d functions in one batch...\n", len(funcs))
+
+		batchResult, err := gen.GenerateBatch(cmd.Context(), funcs)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "  Batch failed, falling back to individual: %v\n", err)
+			// Fallback: generate individually
+			for _, fn := range funcs {
+				qualName := fn.QualifiedName()
+				fmt.Printf("  Generating tests for %s...\n", qualName)
+
+				cases, err := gen.GenerateInputs(cmd.Context(), fn)
+				if err != nil {
+					fmt.Fprintf(os.Stderr, "  Warning: failed to generate for %s: %v\n", qualName, err)
+					continue
+				}
+
+				fmt.Printf("  Got %d test cases\n", len(cases))
+
+				if err := rend.RenderTestFile(pkg, fn, cases); err != nil {
+					fmt.Fprintf(os.Stderr, "  Warning: failed to render %s: %v\n", qualName, err)
+					continue
+				}
+			}
+			continue
+		}
+
 		for _, fn := range funcs {
 			qualName := fn.QualifiedName()
-			fmt.Printf("  Generating tests for %s...\n", qualName)
-
-			cases, err := gen.GenerateInputs(cmd.Context(), fn)
-			if err != nil {
-				fmt.Fprintf(os.Stderr, "  Warning: failed to generate for %s: %v\n", qualName, err)
+			cases, ok := batchResult[qualName]
+			if !ok || len(cases) == 0 {
+				fmt.Fprintf(os.Stderr, "  Warning: no test cases returned for %s\n", qualName)
 				continue
 			}
-
-			fmt.Printf("  Got %d test cases\n", len(cases))
+			fmt.Printf("  %s: %d test cases\n", qualName, len(cases))
 
 			if err := rend.RenderTestFile(pkg, fn, cases); err != nil {
 				fmt.Fprintf(os.Stderr, "  Warning: failed to render %s: %v\n", qualName, err)
-				continue
 			}
 		}
 	}

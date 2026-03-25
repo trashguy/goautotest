@@ -111,3 +111,15 @@ func (g *GitHubModelsGenerator) GenerateInputs(ctx context.Context, fn analysis.
 
 	return parseTestCases(oaiResp.Choices[0].Message.Content)
 }
+
+func (g *GitHubModelsGenerator) GenerateBatch(ctx context.Context, fns []analysis.FuncInfo) (BatchResult, error) {
+	result := make(BatchResult)
+	for _, fn := range fns {
+		cases, err := g.GenerateInputs(ctx, fn)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", fn.QualifiedName(), err)
+		}
+		result[fn.QualifiedName()] = cases
+	}
+	return result, nil
+}

@@ -16,18 +16,15 @@ import (
 const defaultCopilotEndpoint = "https://api.individual.githubcopilot.com/chat/completions"
 
 // CopilotGenerator calls the GitHub Copilot API using a Copilot session token.
-// This provides access to Claude and other models available through Copilot.
 type CopilotGenerator struct {
 	githubToken string
 	model       string
 
-	// Cached Copilot session token (short-lived, auto-refreshed)
 	copilotToken    string
 	copilotEndpoint string
 	tokenExpiresAt  time.Time
 }
 
-// NewCopilot creates a generator using the GitHub Copilot API.
 func NewCopilot(githubToken string, model string) *CopilotGenerator {
 	return &CopilotGenerator{
 		githubToken: githubToken,
@@ -38,11 +35,39 @@ func NewCopilot(githubToken string, model string) *CopilotGenerator {
 func (g *CopilotGenerator) Name() string { return "copilot" }
 
 func (g *CopilotGenerator) GenerateInputs(ctx context.Context, fn analysis.FuncInfo) ([]TestCase, error) {
-	if err := g.ensureToken(); err != nil {
+	responseText, err := g.call(ctx, buildPrompt(fn), 4096)
+	if err != nil {
 		return nil, err
 	}
+	return parseTestCases(responseText)
+}
 
-	prompt := buildPrompt(fn)
+func (g *CopilotGenerator) GenerateBatch(ctx context.Context, fns []analysis.FuncInfo) (BatchResult, error) {
+	if len(fns) == 0 {
+		return BatchResult{}, nil
+	}
+	if len(fns) == 1 {
+		cases, err := g.GenerateInputs(ctx, fns[0])
+		if err != nil {
+			return nil, err
+		}
+		return BatchResult{fns[0].QualifiedName(): cases}, nil
+	}
+
+	// Scale max tokens with number of functions (~800 tokens per function)
+	maxTokens := min(len(fns)*800, 16384)
+
+	responseText, err := g.call(ctx, buildBatchPrompt(fns), maxTokens)
+	if err != nil {
+		return nil, err
+	}
+	return parseBatchResult(responseText)
+}
+
+func (g *CopilotGenerator) call(ctx context.Context, prompt string, maxTokens int) (string, error) {
+	if err := g.ensureToken(); err != nil {
+		return "", err
+	}
 
 	reqBody := openAIRequest{
 		Model: g.model,
@@ -50,12 +75,12 @@ func (g *CopilotGenerator) GenerateInputs(ctx context.Context, fn analysis.FuncI
 			{Role: "user", Content: prompt},
 		},
 		Temperature: 0,
-		MaxTokens:   4096,
+		MaxTokens:   maxTokens,
 	}
 
 	body, err := json.Marshal(reqBody)
 	if err != nil {
-		return nil, fmt.Errorf("marshaling request: %w", err)
+		return "", fmt.Errorf("marshaling request: %w", err)
 	}
 
 	endpoint := g.copilotEndpoint
@@ -65,7 +90,7 @@ func (g *CopilotGenerator) GenerateInputs(ctx context.Context, fn analysis.FuncI
 
 	req, err := http.NewRequestWithContext(ctx, "POST", endpoint, bytes.NewReader(body))
 	if err != nil {
-		return nil, fmt.Errorf("creating request: %w", err)
+		return "", fmt.Errorf("creating request: %w", err)
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer "+g.copilotToken)
@@ -74,39 +99,38 @@ func (g *CopilotGenerator) GenerateInputs(ctx context.Context, fn analysis.FuncI
 
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("copilot API call: %w", err)
+		return "", fmt.Errorf("copilot API call: %w", err)
 	}
 	defer resp.Body.Close()
 
 	respBody, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return nil, fmt.Errorf("reading response: %w", err)
+		return "", fmt.Errorf("reading response: %w", err)
 	}
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("copilot API returned %d: %s", resp.StatusCode, string(respBody))
+		return "", fmt.Errorf("copilot API returned %d: %s", resp.StatusCode, string(respBody))
 	}
 
 	var oaiResp openAIResponse
 	if err := json.Unmarshal(respBody, &oaiResp); err != nil {
-		return nil, fmt.Errorf("parsing response: %w", err)
+		return "", fmt.Errorf("parsing response: %w", err)
 	}
 
 	if oaiResp.Error != nil {
-		return nil, fmt.Errorf("copilot API error: %s", oaiResp.Error.Message)
+		return "", fmt.Errorf("copilot API error: %s", oaiResp.Error.Message)
 	}
 
 	if len(oaiResp.Choices) == 0 {
-		return nil, fmt.Errorf("no choices in response")
+		return "", fmt.Errorf("no choices in response")
 	}
 
-	return parseTestCases(oaiResp.Choices[0].Message.Content)
+	return oaiResp.Choices[0].Message.Content, nil
 }
 
-// ensureToken refreshes the Copilot session token if expired.
 func (g *CopilotGenerator) ensureToken() error {
 	if g.copilotToken != "" && time.Now().Before(g.tokenExpiresAt.Add(-30*time.Second)) {
-		return nil // still valid
+		return nil
 	}
 
 	ctr, err := auth.GetCopilotToken(g.githubToken)
