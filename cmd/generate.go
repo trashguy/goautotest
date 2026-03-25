@@ -203,8 +203,13 @@ func resolveBackend() (generator.InputGenerator, error) {
 }
 
 func filterStale(pkg analysis.PackageInfo) []analysis.FuncInfo {
-	// For now, return all functions. Staleness checking will compare
-	// signature hashes embedded in existing test files.
-	// TODO: implement staleness detection via signature hash comparison
-	return pkg.Functions
+	result := analysis.CheckStaleness(pkg)
+	// Regenerate stale + missing, skip fresh
+	var needsGen []analysis.FuncInfo
+	needsGen = append(needsGen, result.Stale...)
+	needsGen = append(needsGen, result.Missing...)
+	if len(result.Fresh) > 0 {
+		fmt.Printf("  %d functions up to date, skipping\n", len(result.Fresh))
+	}
+	return needsGen
 }

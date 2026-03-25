@@ -3,6 +3,7 @@ package cmd
 import (
 	"fmt"
 	"goautotest/internal/analysis"
+	"os"
 
 	"github.com/spf13/cobra"
 )
@@ -12,7 +13,12 @@ var checkCmd = &cobra.Command{
 	Short: "Check for stale or missing tests",
 	Long: `Compares current function signatures against the signature hashes
 embedded in generated test files. Reports functions that are new,
-changed, or removed.`,
+changed, or removed.
+
+Exit code 0 = all tests up to date.
+Exit code 1 = stale or missing tests detected.
+
+Useful in CI to skip regeneration when nothing changed.`,
 	Args: cobra.MinimumNArgs(1),
 	RunE: runCheck,
 }
@@ -27,20 +33,41 @@ func runCheck(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("walking packages: %w", err)
 	}
 
-	stale := 0
+	totalStale := 0
+	totalMissing := 0
+	totalFresh := 0
+
 	for _, pkg := range pkgs {
-		for _, fn := range pkg.Functions {
-			// TODO: compare against hash in existing test file
-			fmt.Printf("  %s: %s [%s]\n", fn.QualifiedName(), fn.SignatureHash, "unknown")
-			stale++
+		result := analysis.CheckStaleness(pkg)
+
+		if len(result.Stale) == 0 && len(result.Missing) == 0 {
+			fmt.Printf("  %s: %d functions, all fresh\n", pkg.Name, len(result.Fresh))
+			totalFresh += len(result.Fresh)
+			continue
+		}
+
+		fmt.Printf("  %s:\n", pkg.Name)
+
+		for _, fn := range result.Fresh {
+			fmt.Printf("    %s [fresh]\n", fn.QualifiedName())
+			totalFresh++
+		}
+		for _, fn := range result.Stale {
+			fmt.Printf("    %s [stale — signature changed]\n", fn.QualifiedName())
+			totalStale++
+		}
+		for _, fn := range result.Missing {
+			fmt.Printf("    %s [missing — no test file]\n", fn.QualifiedName())
+			totalMissing++
 		}
 	}
 
-	if stale > 0 {
-		fmt.Printf("\n%d functions need test regeneration. Run 'goautotest generate ./...'\n", stale)
-		return fmt.Errorf("stale tests detected")
+	fmt.Printf("\n%d fresh, %d stale, %d missing\n", totalFresh, totalStale, totalMissing)
+
+	if totalStale+totalMissing > 0 {
+		fmt.Fprintf(os.Stderr, "Run 'goautotest generate' to update.\n")
+		return fmt.Errorf("tests need regeneration")
 	}
 
-	fmt.Println("All tests up to date.")
 	return nil
 }
