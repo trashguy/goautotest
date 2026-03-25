@@ -1,5 +1,5 @@
-// Package generator sends function signatures to Claude and receives
-// structured test inputs. Claude generates inputs only — never predicted outputs.
+// Package generator sends function signatures to an LLM and receives
+// structured test inputs. The LLM generates inputs only — never predicted outputs.
 package generator
 
 import (
@@ -9,64 +9,27 @@ import (
 	"strings"
 
 	"goautotest/internal/analysis"
-
-	anthropic "github.com/anthropics/anthropic-sdk-go"
-	"github.com/anthropics/anthropic-sdk-go/option"
 )
 
 // TestCase represents a single test case with named inputs.
 type TestCase struct {
-	Name   string            `json:"name"`
-	Inputs map[string]any    `json:"inputs"`
-	Skip   string            `json:"skip,omitempty"` // reason to skip, if any
+	Name   string         `json:"name"`
+	Inputs map[string]any `json:"inputs"`
+	Skip   string         `json:"skip,omitempty"` // reason to skip, if any
 }
 
-// Generator sends function info to Claude and gets back test inputs.
-type Generator struct {
-	client anthropic.Client
-	model  string
+// InputGenerator generates test inputs for a function.
+type InputGenerator interface {
+	GenerateInputs(ctx context.Context, fn analysis.FuncInfo) ([]TestCase, error)
+	Name() string
 }
 
-// New creates a Generator with the given API key and model.
-func New(apiKey string, model string) *Generator {
-	client := anthropic.NewClient(option.WithAPIKey(apiKey))
-	return &Generator{
-		client: client,
-		model:  model,
-	}
-}
-
-// GenerateInputs sends function info to Claude and returns test cases
-// with adversarial inputs. Claude never predicts outputs.
-func (g *Generator) GenerateInputs(ctx context.Context, fn analysis.FuncInfo) ([]TestCase, error) {
-	prompt := buildPrompt(fn)
-
-	message, err := g.client.Messages.New(ctx, anthropic.MessageNewParams{
-		Model:     g.model,
-		MaxTokens: 4096,
-		Messages: []anthropic.MessageParam{
-			anthropic.NewUserMessage(anthropic.NewTextBlock(prompt)),
-		},
-		Temperature: anthropic.Float(0),
-	})
-	if err != nil {
-		return nil, fmt.Errorf("claude API call: %w", err)
-	}
-
-	// Extract text response
-	var responseText string
-	for _, block := range message.Content {
-		if block.Type == "text" {
-			responseText = block.Text
-			break
-		}
-	}
-
+// parseTestCases extracts test cases from an LLM response string.
+func parseTestCases(responseText string) ([]TestCase, error) {
 	if responseText == "" {
-		return nil, fmt.Errorf("empty response from Claude")
+		return nil, fmt.Errorf("empty response from LLM")
 	}
 
-	// Parse JSON from response (handle markdown code fences)
 	jsonStr := extractJSON(responseText)
 	var cases []TestCase
 	if err := json.Unmarshal([]byte(jsonStr), &cases); err != nil {
@@ -76,6 +39,7 @@ func (g *Generator) GenerateInputs(ctx context.Context, fn analysis.FuncInfo) ([
 	return cases, nil
 }
 
+// buildPrompt creates the prompt for adversarial input generation.
 func buildPrompt(fn analysis.FuncInfo) string {
 	var b strings.Builder
 

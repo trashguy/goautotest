@@ -61,13 +61,21 @@ git clone <repo> && cd goautotest && go build -o goautotest .
 
 ### Generate Tests
 
-```bash
-export ANTHROPIC_API_KEY=sk-ant-...
+goautotest auto-detects the backend from environment variables:
 
-# Generate test files for all exported functions
+```bash
+# Option 1: GitHub Models (recommended for GitHub Actions)
+export GITHUB_TOKEN=ghp_...
 goautotest generate ./...
 
-# Or target a specific package
+# Option 2: Anthropic API (direct)
+export ANTHROPIC_API_KEY=sk-ant-...
+goautotest generate ./...
+
+# Explicit backend + model override
+goautotest generate --backend github --model "anthropic/claude-sonnet-4" ./...
+
+# Target a specific package
 goautotest generate ./pkg/auth
 ```
 
@@ -254,7 +262,9 @@ goautotest/
 │   ├── analysis/
 │   │   └── walker.go                # go/ast + go/types + x/tools/go/packages
 │   ├── generator/
-│   │   └── generator.go             # Claude API client (inputs only)
+│   │   ├── generator.go             # interface + shared prompt logic
+│   │   ├── anthropic.go             # Anthropic API backend
+│   │   └── github_models.go         # GitHub Models backend (OpenAI-compatible)
 │   ├── renderer/
 │   │   ├── renderer.go              # Go template → _test.go files
 │   │   └── renderer_test.go         # unit tests for rendering
@@ -301,22 +311,27 @@ jobs:
       - run: go test ./...
 ```
 
-No `ANTHROPIC_API_KEY` needed in CI. Tests are pure Go comparing outputs to committed snapshots.
+No API keys needed in CI for running tests. Tests are pure Go comparing outputs to committed snapshots.
 
-To regenerate tests in CI (optional, e.g., on a schedule):
+To regenerate tests in CI (optional, e.g., on a schedule), the GitHub Models backend
+uses `GITHUB_TOKEN` which is already available in every Actions run:
 
 ```yaml
   regenerate:
     runs-on: ubuntu-latest
-    env:
-      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+    permissions:
+      contents: write
+      pull-requests: write
+      models: read
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
           go-version: '1.23'
       - run: go install goautotest@latest
-      - run: goautotest generate ./...
+      - run: goautotest generate --backend github --model "anthropic/claude-sonnet-4" ./...
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - run: goautotest record ./...
       - run: go test ./...
       - uses: peter-evans/create-pull-request@v6
@@ -325,11 +340,29 @@ To regenerate tests in CI (optional, e.g., on a schedule):
           branch: goautotest/update
 ```
 
+Alternatively, with the Anthropic API:
+
+```yaml
+      - run: goautotest generate --backend anthropic ./...
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+```
+
+## Backends
+
+| Backend | Env var | Default model | Best for |
+|---------|---------|--------------|----------|
+| `github` | `GITHUB_TOKEN` | `openai/gpt-4.1` | GitHub Actions (token is free) |
+| `anthropic` | `ANTHROPIC_API_KEY` | `claude-sonnet-4-20250514` | Direct Anthropic API access |
+
+Auto-detection priority: `GITHUB_TOKEN` > `ANTHROPIC_API_KEY`. Override with `--backend`.
+
 ## CLI Reference
 
 ```
-goautotest generate [packages]   Generate test files with Claude-picked inputs
-  --model string                 Claude model to use (default "claude-sonnet-4-20250514")
+goautotest generate [packages]   Generate test files with LLM-picked inputs
+  --backend string               Backend: 'github' or 'anthropic' (auto-detected)
+  --model string                 Model override (default depends on backend)
   --force                        Regenerate even if signature hasn't changed
 
 goautotest record [packages]     Run tests and capture golden snapshots

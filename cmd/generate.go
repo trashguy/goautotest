@@ -11,15 +11,20 @@ import (
 )
 
 var (
-	generateModel string
-	generateForce bool
+	generateModel   string
+	generateBackend string
+	generateForce   bool
 )
 
 var generateCmd = &cobra.Command{
 	Use:   "generate [packages]",
 	Short: "Generate test files with Claude-picked adversarial inputs",
-	Long: `Analyzes exported functions via AST, sends signatures to Claude to generate
+	Long: `Analyzes exported functions via AST, sends signatures to an LLM to generate
 adversarial test inputs, and writes _test.go files. Does NOT predict outputs.
+
+Backends (auto-detected from env vars, or set with --backend):
+  github   GitHub Models API (GITHUB_TOKEN) — works in GitHub Actions
+  anthropic  Anthropic API (ANTHROPIC_API_KEY)
 
 Run 'goautotest record' after generating to capture golden snapshots.`,
 	Args: cobra.MinimumNArgs(1),
@@ -27,7 +32,8 @@ Run 'goautotest record' after generating to capture golden snapshots.`,
 }
 
 func init() {
-	generateCmd.Flags().StringVar(&generateModel, "model", "claude-sonnet-4-20250514", "Claude model to use")
+	generateCmd.Flags().StringVar(&generateModel, "model", "", "Model to use (default depends on backend)")
+	generateCmd.Flags().StringVar(&generateBackend, "backend", "", "Backend: 'github' or 'anthropic' (auto-detected if empty)")
 	generateCmd.Flags().BoolVar(&generateForce, "force", false, "Regenerate even if signature hasn't changed")
 	rootCmd.AddCommand(generateCmd)
 }
@@ -51,12 +57,12 @@ func runGenerate(cmd *cobra.Command, args []string) error {
 		return nil
 	}
 
-	apiKey := os.Getenv("ANTHROPIC_API_KEY")
-	if apiKey == "" {
-		return fmt.Errorf("ANTHROPIC_API_KEY environment variable is required")
+	gen, err := resolveBackend()
+	if err != nil {
+		return err
 	}
+	fmt.Printf("Using backend: %s\n", gen.Name())
 
-	gen := generator.New(apiKey, generateModel)
 	rend := renderer.New()
 
 	for _, pkg := range pkgs {
@@ -94,6 +100,52 @@ func runGenerate(cmd *cobra.Command, args []string) error {
 
 	fmt.Println("\nDone. Run 'goautotest record ./...' to capture golden snapshots.")
 	return nil
+}
+
+func resolveBackend() (generator.InputGenerator, error) {
+	backend := generateBackend
+
+	// Auto-detect if not specified
+	if backend == "" {
+		if os.Getenv("GITHUB_TOKEN") != "" {
+			backend = "github"
+		} else if os.Getenv("ANTHROPIC_API_KEY") != "" {
+			backend = "anthropic"
+		} else {
+			return nil, fmt.Errorf("no backend configured. Set one of:\n" +
+				"  GITHUB_TOKEN       (for GitHub Models — works in Actions)\n" +
+				"  ANTHROPIC_API_KEY  (for Anthropic API)\n" +
+				"Or use --backend to choose explicitly.")
+		}
+	}
+
+	switch backend {
+	case "github":
+		token := os.Getenv("GITHUB_TOKEN")
+		if token == "" {
+			return nil, fmt.Errorf("GITHUB_TOKEN environment variable is required for github backend")
+		}
+		model := generateModel
+		if model == "" {
+			model = "openai/gpt-4.1" // default; swap to "anthropic/claude-sonnet-4" when available
+		}
+		fmt.Printf("Model: %s\n", model)
+		return generator.NewGitHubModels(token, model), nil
+
+	case "anthropic":
+		apiKey := os.Getenv("ANTHROPIC_API_KEY")
+		if apiKey == "" {
+			return nil, fmt.Errorf("ANTHROPIC_API_KEY environment variable is required for anthropic backend")
+		}
+		model := generateModel
+		if model == "" {
+			model = "claude-sonnet-4-20250514"
+		}
+		return generator.NewAnthropic(apiKey, model), nil
+
+	default:
+		return nil, fmt.Errorf("unknown backend %q (use 'github' or 'anthropic')", backend)
+	}
 }
 
 func filterStale(pkg analysis.PackageInfo) []analysis.FuncInfo {
