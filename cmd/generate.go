@@ -3,6 +3,7 @@ package cmd
 import (
 	"fmt"
 	"goautotest/internal/analysis"
+	"goautotest/internal/auth"
 	"goautotest/internal/generator"
 	"goautotest/internal/renderer"
 	"os"
@@ -111,11 +112,13 @@ func resolveBackend() (generator.InputGenerator, error) {
 			backend = "github"
 		} else if os.Getenv("ANTHROPIC_API_KEY") != "" {
 			backend = "anthropic"
+		} else if stored, _ := auth.LoadToken(); stored != nil && stored.GitHubToken != "" {
+			backend = "github"
 		} else {
-			return nil, fmt.Errorf("no backend configured. Set one of:\n" +
-				"  GITHUB_TOKEN       (for GitHub Models — works in Actions)\n" +
-				"  ANTHROPIC_API_KEY  (for Anthropic API)\n" +
-				"Or use --backend to choose explicitly.")
+			return nil, fmt.Errorf("no backend configured. Either:\n" +
+				"  goautotest auth login  (OAuth login — recommended)\n" +
+				"  GITHUB_TOKEN env var   (for GitHub Actions)\n" +
+				"  ANTHROPIC_API_KEY      (for Anthropic API)")
 		}
 	}
 
@@ -123,7 +126,14 @@ func resolveBackend() (generator.InputGenerator, error) {
 	case "github":
 		token := os.Getenv("GITHUB_TOKEN")
 		if token == "" {
-			return nil, fmt.Errorf("GITHUB_TOKEN environment variable is required for github backend")
+			// Fall back to stored OAuth token
+			if stored, _ := auth.LoadToken(); stored != nil && stored.GitHubToken != "" {
+				token = stored.GitHubToken
+				fmt.Printf("Using stored OAuth token (logged in as %s)\n", stored.User)
+			}
+		}
+		if token == "" {
+			return nil, fmt.Errorf("no GitHub token available. Run 'goautotest auth login' or set GITHUB_TOKEN")
 		}
 		model := generateModel
 		if model == "" {
