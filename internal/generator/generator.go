@@ -142,6 +142,22 @@ func writeFuncSignature(b *strings.Builder, fn analysis.FuncInfo) {
 		fmt.Fprintf(b, "- `%s` (%s, %s)\n", p.Name, p.TypeStr, p.Kind)
 	}
 	b.WriteString("\n")
+
+	// Include struct type definitions so the AI understands the schema
+	if len(fn.TypeDefs) > 0 {
+		b.WriteString("Type definitions:\n\n")
+		for _, td := range fn.TypeDefs {
+			fmt.Fprintf(b, "```go\ntype %s struct {\n", td.Name)
+			for _, f := range td.Fields {
+				jsonTag := f.JSONTag
+				if jsonTag == "" {
+					jsonTag = f.Name
+				}
+				fmt.Fprintf(b, "    %s %s `json:\"%s\"`\n", f.Name, f.TypeStr, jsonTag)
+			}
+			b.WriteString("}\n```\n\n")
+		}
+	}
 }
 
 const promptPreamble = `You are generating test inputs for Go functions. Your job is to pick INPUTS ONLY.

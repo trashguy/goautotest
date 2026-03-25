@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"go/ast"
 	"go/token"
+	"go/types"
 	"os"
 	"path/filepath"
 	"strings"
@@ -22,10 +23,24 @@ type FuncInfo struct {
 	Receiver    *ReceiverInfo
 	Params      []ParamInfo
 	Results     []ResultInfo
+	TypeDefs    []TypeDef    // struct definitions for param/result types
 	Doc         string // godoc comment
 	Filename    string
 	Line        int
 	SignatureHash string
+}
+
+// TypeDef describes a struct type used in function params or results.
+type TypeDef struct {
+	Name   string     // type name, e.g. "UserRequest"
+	Fields []FieldDef // struct fields
+}
+
+// FieldDef describes a single struct field.
+type FieldDef struct {
+	Name    string // field name
+	TypeStr string // type as string
+	JSONTag string // json tag value, if any
 }
 
 // ReceiverInfo describes a method receiver.
@@ -345,10 +360,116 @@ func extractFunc(pkg *packages.Package, fn *ast.FuncDecl, filename string) FuncI
 		}
 	}
 
+	// Resolve struct type definitions for params and results
+	fi.TypeDefs = resolveTypeDefs(pkg, fn)
+
 	sig := fi.SignatureString()
 	fi.SignatureHash = computeSignatureHash(sig)
 
 	return fi
+}
+
+// resolveTypeDefs extracts struct field definitions for all named types
+// used in the function's parameters and return values.
+func resolveTypeDefs(pkg *packages.Package, fn *ast.FuncDecl) []TypeDef {
+	if pkg.TypesInfo == nil {
+		return nil
+	}
+
+	seen := make(map[string]bool)
+	var defs []TypeDef
+
+	// Collect type expressions from params and results
+	var exprs []ast.Expr
+	if fn.Type.Params != nil {
+		for _, field := range fn.Type.Params.List {
+			exprs = append(exprs, field.Type)
+		}
+	}
+	if fn.Type.Results != nil {
+		for _, field := range fn.Type.Results.List {
+			exprs = append(exprs, field.Type)
+		}
+	}
+
+	for _, expr := range exprs {
+		tv, ok := pkg.TypesInfo.Types[expr]
+		if !ok {
+			continue
+		}
+
+		// Unwrap pointer/slice to get the underlying type
+		typ := tv.Type
+		for {
+			switch t := typ.(type) {
+			case *types.Pointer:
+				typ = t.Elem()
+				continue
+			case *types.Slice:
+				typ = t.Elem()
+				continue
+			}
+			break
+		}
+
+		// Check if it's a named struct type
+		named, ok := typ.(*types.Named)
+		if !ok {
+			continue
+		}
+
+		structType, ok := named.Underlying().(*types.Struct)
+		if !ok {
+			continue
+		}
+
+		typeName := named.Obj().Name()
+		if seen[typeName] {
+			continue
+		}
+		seen[typeName] = true
+
+		td := TypeDef{Name: typeName}
+		for i := 0; i < structType.NumFields(); i++ {
+			field := structType.Field(i)
+			if !field.Exported() {
+				continue
+			}
+			fd := FieldDef{
+				Name:    field.Name(),
+				TypeStr: field.Type().String(),
+			}
+			// Extract json tag
+			tag := structType.Tag(i)
+			if jsonTag := extractJSONTag(tag); jsonTag != "" {
+				fd.JSONTag = jsonTag
+			}
+			td.Fields = append(td.Fields, fd)
+		}
+
+		if len(td.Fields) > 0 {
+			defs = append(defs, td)
+		}
+	}
+
+	return defs
+}
+
+func extractJSONTag(tag string) string {
+	// Parse `json:"name,omitempty"` from struct tag
+	for _, part := range strings.Split(tag, " ") {
+		part = strings.Trim(part, "`")
+		if strings.HasPrefix(part, `json:"`) {
+			val := strings.TrimPrefix(part, `json:"`)
+			val = strings.TrimSuffix(val, `"`)
+			// Take just the name part (before comma)
+			if idx := strings.Index(val, ","); idx >= 0 {
+				return val[:idx]
+			}
+			return val
+		}
+	}
+	return ""
 }
 
 func extractFields(pkg *packages.Package, fields *ast.FieldList) []ParamInfo {
