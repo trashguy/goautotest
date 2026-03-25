@@ -86,21 +86,27 @@ func PollForToken(ctx context.Context, clientID string, deviceCode string, inter
 	if interval < 5 {
 		interval = 5
 	}
-	ticker := time.NewTicker(time.Duration(interval) * time.Second)
-	defer ticker.Stop()
 
 	for {
 		select {
 		case <-ctx.Done():
 			return nil, ctx.Err()
-		case <-ticker.C:
-			token, err := checkToken(clientID, deviceCode)
-			if err != nil {
-				return nil, err
-			}
-			if token != nil {
-				return token, nil
-			}
+		default:
+		}
+
+		token, err := checkToken(clientID, deviceCode)
+		if err != nil {
+			return nil, err
+		}
+		if token != nil {
+			return token, nil
+		}
+
+		// Wait before next poll
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(time.Duration(interval) * time.Second):
 		}
 	}
 }

@@ -22,32 +22,44 @@ func TestAutotest_ValidateUser(t *testing.T) {
 		skip      string
 	}{
 		{
-			name:      "valid_user",
-			inputJSON: `{"req":{"name":"Alice","email":"alice@example.com","age":30}}`,
+			name:      "empty_user_request",
+			inputJSON: `{"req":{}}`,
 		},
 		{
-			name:      "empty_name",
-			inputJSON: `{"req":{"name":"","email":"a@b.com","age":25}}`,
+			name:      "nil_fields",
+			inputJSON: `{"req":{"Email":"","ID":"","Name":""}}`,
 		},
 		{
-			name:      "negative_age",
-			inputJSON: `{"req":{"name":"Bob","email":"bob@test.com","age":-1}}`,
+			name:      "valid_basic_user",
+			inputJSON: `{"req":{"Email":"john@example.com","ID":"user123","Name":"John Doe"}}`,
 		},
 		{
-			name:      "age_over_150",
-			inputJSON: `{"req":{"name":"Charlie","email":"c@d.com","age":200}}`,
+			name:      "zero_id",
+			inputJSON: `{"req":{"Email":"zero@test.com","ID":"0","Name":"Zero User"}}`,
 		},
 		{
-			name:      "missing_email",
-			inputJSON: `{"req":{"name":"Dave","email":"","age":40}}`,
+			name:      "invalid_email",
+			inputJSON: `{"req":{"Email":"not-an-email","ID":"user456","Name":"Invalid Email"}}`,
 		},
 		{
-			name:      "zero_age",
-			inputJSON: `{"req":{"name":"Eve","email":"eve@test.com","age":0}}`,
+			name:      "unicode_name",
+			inputJSON: `{"req":{"Email":"jose@example.com","ID":"user789","Name":"José María"}}`,
 		},
 		{
-			name:      "all_empty",
-			inputJSON: `{"req":{"name":"","email":"","age":0}}`,
+			name:      "long_name",
+			inputJSON: `{"req":{"Email":"long@test.com","ID":"user999","Name":"ThisIsAnExtremelyLongUserNameThatMightExceedValidationLimits"}}`,
+		},
+		{
+			name:      "sql_injection_attempt",
+			inputJSON: `{"req":{"Email":"hack@evil.com","ID":"'; DROP TABLE users; --","Name":"Hacker"}}`,
+		},
+		{
+			name:      "unicode_edge_cases",
+			inputJSON: `{"req":{"Email":"emoji@example.com","ID":"user_emoji","Name":"🚀💻"}}`,
+		},
+		{
+			name:      "whitespace_only",
+			inputJSON: `{"req":{"Email":"   ","ID":"   ","Name":"   "}}`,
 		},
 	}
 
@@ -72,6 +84,7 @@ func TestAutotest_ValidateUser(t *testing.T) {
 
 			got, err := ValidateUser(context.Background(), input.Req)
 			snapshot.Match(t, snapshot.SnapshotDir(), snapshot.NewResult(got, err))
+
 		})
 	}
 }

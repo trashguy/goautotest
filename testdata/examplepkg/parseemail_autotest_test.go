@@ -21,36 +21,64 @@ func TestAutotest_ParseEmail(t *testing.T) {
 		skip      string
 	}{
 		{
-			name:      "valid_basic",
-			inputJSON: `{"raw":"user@example.com"}`,
-		},
-		{
 			name:      "empty_string",
 			inputJSON: `{"raw":""}`,
 		},
 		{
-			name:      "double_at",
-			inputJSON: `{"raw":"@@"}`,
+			name:      "valid_basic_email",
+			inputJSON: `{"raw":"user@example.com"}`,
 		},
 		{
-			name:      "unicode_local",
-			inputJSON: `{"raw":"ñoño@example.com"}`,
+			name:      "valid_with_plus",
+			inputJSON: `{"raw":"user+tag@example.com"}`,
 		},
 		{
-			name:      "plus_addressing",
-			inputJSON: `{"raw":"user+tag@sub.domain.com"}`,
+			name:      "missing_at_symbol",
+			inputJSON: `{"raw":"userexample.com"}`,
 		},
 		{
-			name:      "angle_bracket_format",
-			inputJSON: `{"raw":"Test User <test@example.com>"}`,
+			name:      "missing_local_part",
+			inputJSON: `{"raw":"@example.com"}`,
 		},
 		{
-			name:      "missing_domain",
+			name:      "missing_domain_part",
 			inputJSON: `{"raw":"user@"}`,
 		},
 		{
-			name:      "missing_local",
-			inputJSON: `{"raw":"@domain.com"}`,
+			name:      "multiple_at_symbols",
+			inputJSON: `{"raw":"user@@example.com"}`,
+		},
+		{
+			name:      "unicode_local_part",
+			inputJSON: `{"raw":"用户@example.com"}`,
+		},
+		{
+			name:      "unicode_domain",
+			inputJSON: `{"raw":"user@例え.テスト"}`,
+		},
+		{
+			name:      "long_local_part",
+			inputJSON: `{"raw":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@example.com"}`,
+		},
+		{
+			name:      "long_domain",
+			inputJSON: `{"raw":"user@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.com"}`,
+		},
+		{
+			name:      "special_chars",
+			inputJSON: `{"raw":"user!#$%@example.com"}`,
+		},
+		{
+			name:      "only_at_symbol",
+			inputJSON: `{"raw":"@"}`,
+		},
+		{
+			name:      "dots_only",
+			inputJSON: `{"raw":"...@..."}`,
+		},
+		{
+			name:      "whitespace_email",
+			inputJSON: `{"raw":" user@example.com "}`,
 		},
 	}
 
@@ -75,6 +103,7 @@ func TestAutotest_ParseEmail(t *testing.T) {
 
 			got, err := ParseEmail(input.Raw)
 			snapshot.Match(t, snapshot.SnapshotDir(), snapshot.NewResult(got, err))
+
 		})
 	}
 }

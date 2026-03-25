@@ -1,0 +1,6 @@
+{
+  "values": [
+    null
+  ],
+  "error": "invalid email \"@example.com\": mail: missing word in phrase: mail: invalid string"
+}

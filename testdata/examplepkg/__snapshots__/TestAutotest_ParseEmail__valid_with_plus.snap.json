@@ -1,7 +1,7 @@
 {
   "values": [
     {
-      "local": "test",
+      "local": "user+tag",
       "domain": "example.com"
     }
   ]

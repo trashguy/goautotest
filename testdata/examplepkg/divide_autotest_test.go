@@ -22,16 +22,20 @@ func TestAutotest_Divide(t *testing.T) {
 		skip      string
 	}{
 		{
-			name:      "basic_division",
+			name:      "division_by_zero",
+			inputJSON: `{"a":5,"b":0}`,
+		},
+		{
+			name:      "normal_division",
 			inputJSON: `{"a":10,"b":3}`,
 		},
 		{
-			name:      "divide_by_zero",
-			inputJSON: `{"a":42,"b":0}`,
+			name:      "exact_division",
+			inputJSON: `{"a":15,"b":5}`,
 		},
 		{
-			name:      "both_zero",
-			inputJSON: `{"a":0,"b":0}`,
+			name:      "zero_dividend",
+			inputJSON: `{"a":0,"b":5}`,
 		},
 		{
 			name:      "negative_dividend",
@@ -46,16 +50,16 @@ func TestAutotest_Divide(t *testing.T) {
 			inputJSON: `{"a":-10,"b":-3}`,
 		},
 		{
-			name:      "exact_division",
-			inputJSON: `{"a":9,"b":3}`,
-		},
-		{
-			name:      "large_numbers",
+			name:      "max_int_values",
 			inputJSON: `{"a":2147483647,"b":1}`,
 		},
 		{
-			name:      "min_int_edge",
-			inputJSON: `{"a":-9223372036854775808,"b":-1}`,
+			name:      "min_int_dividend",
+			inputJSON: `{"a":-2147483648,"b":2}`,
+		},
+		{
+			name:      "one_divided_by_large",
+			inputJSON: `{"a":1,"b":1000000}`,
 		},
 	}
 
@@ -80,6 +84,7 @@ func TestAutotest_Divide(t *testing.T) {
 
 			got, got1, err := Divide(input.A, input.B)
 			snapshot.Match(t, snapshot.SnapshotDir(), snapshot.NewResult(got, got1, err))
+
 		})
 	}
 }

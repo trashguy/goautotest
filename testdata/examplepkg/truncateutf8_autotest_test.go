@@ -23,40 +23,48 @@ func TestAutotest_TruncateUTF8(t *testing.T) {
 		skip      string
 	}{
 		{
-			name:      "no_truncation_needed",
-			inputJSON: `{"s":"hello","maxRunes":10,"suffix":"..."}`,
-		},
-		{
-			name:      "exact_length",
-			inputJSON: `{"s":"hello","maxRunes":5,"suffix":"..."}`,
-		},
-		{
-			name:      "truncate_ascii",
-			inputJSON: `{"s":"hello world","maxRunes":5,"suffix":"..."}`,
-		},
-		{
 			name:      "empty_string",
-			inputJSON: `{"s":"","maxRunes":5,"suffix":"..."}`,
+			inputJSON: `{"maxRunes":5,"s":"","suffix":"..."}`,
 		},
 		{
 			name:      "zero_max_runes",
-			inputJSON: `{"s":"hello","maxRunes":0,"suffix":"..."}`,
-		},
-		{
-			name:      "multibyte_runes",
-			inputJSON: `{"s":"日本語テスト","maxRunes":3,"suffix":"…"}`,
-		},
-		{
-			name:      "emoji_truncation",
-			inputJSON: `{"s":"👋🌍🎉🚀","maxRunes":2,"suffix":"..."}`,
-		},
-		{
-			name:      "empty_suffix",
-			inputJSON: `{"s":"hello world","maxRunes":5,"suffix":""}`,
+			inputJSON: `{"maxRunes":0,"s":"hello","suffix":"..."}`,
 		},
 		{
 			name:      "negative_max_runes",
-			inputJSON: `{"s":"hello","maxRunes":-1,"suffix":"..."}`,
+			inputJSON: `{"maxRunes":-1,"s":"hello","suffix":"..."}`,
+		},
+		{
+			name:      "string_shorter_than_max",
+			inputJSON: `{"maxRunes":10,"s":"hi","suffix":"..."}`,
+		},
+		{
+			name:      "string_equal_to_max",
+			inputJSON: `{"maxRunes":5,"s":"hello","suffix":"..."}`,
+		},
+		{
+			name:      "string_longer_than_max",
+			inputJSON: `{"maxRunes":5,"s":"hello world","suffix":"..."}`,
+		},
+		{
+			name:      "unicode_multibyte_runes",
+			inputJSON: `{"maxRunes":3,"s":"日本語テスト","suffix":"..."}`,
+		},
+		{
+			name:      "emoji_multibyte",
+			inputJSON: `{"maxRunes":3,"s":"😀😁😂😃😄","suffix":"..."}`,
+		},
+		{
+			name:      "empty_suffix",
+			inputJSON: `{"maxRunes":5,"s":"hello world","suffix":""}`,
+		},
+		{
+			name:      "long_suffix",
+			inputJSON: `{"maxRunes":3,"s":"hello","suffix":" [truncated]"}`,
+		},
+		{
+			name:      "mixed_ascii_unicode",
+			inputJSON: `{"maxRunes":6,"s":"hello世界test","suffix":"..."}`,
 		},
 	}
 
@@ -81,6 +89,7 @@ func TestAutotest_TruncateUTF8(t *testing.T) {
 
 			got := TruncateUTF8(input.S, input.MaxRunes, input.Suffix)
 			snapshot.Match(t, snapshot.SnapshotDir(), snapshot.NewResult(got))
+
 		})
 	}
 }
