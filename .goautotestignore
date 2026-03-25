@@ -1,8 +1,12 @@
-# Functions that make network calls — can't be tested with mock inputs
+# Functions that make network calls
 *Token*
 Request*
 Poll*
 GetCopilot*
+
+# Functions with filesystem side effects (write to ~/.config)
+SaveConfig
+LoadConfig
 
 # Functions with complex internal types that don't JSON-serialize well
 *RenderTestFile*
