@@ -67,6 +67,9 @@ func runGenerate(cmd *cobra.Command, args []string) error {
 
 	rend := renderer.New()
 
+	generated := 0
+	failed := 0
+
 	for _, pkg := range pkgs {
 		fmt.Printf("\nPackage: %s\n", pkg.Name)
 
@@ -80,32 +83,30 @@ func runGenerate(cmd *cobra.Command, args []string) error {
 			continue
 		}
 
-		funcNames := make([]string, len(funcs))
-		for i, fn := range funcs {
-			funcNames[i] = fn.QualifiedName()
-		}
 		fmt.Printf("  Generating tests for %d functions in one batch...\n", len(funcs))
 
 		batchResult, err := gen.GenerateBatch(cmd.Context(), funcs)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "  Batch failed, falling back to individual: %v\n", err)
-			// Fallback: generate individually
 			for _, fn := range funcs {
 				qualName := fn.QualifiedName()
 				fmt.Printf("  Generating tests for %s...\n", qualName)
 
 				cases, err := gen.GenerateInputs(cmd.Context(), fn)
 				if err != nil {
-					fmt.Fprintf(os.Stderr, "  Warning: failed to generate for %s: %v\n", qualName, err)
+					fmt.Fprintf(os.Stderr, "  FAILED: %s: %v\n", qualName, err)
+					failed++
 					continue
 				}
 
 				fmt.Printf("  Got %d test cases\n", len(cases))
 
 				if err := rend.RenderTestFile(pkg, fn, cases); err != nil {
-					fmt.Fprintf(os.Stderr, "  Warning: failed to render %s: %v\n", qualName, err)
+					fmt.Fprintf(os.Stderr, "  FAILED render: %s: %v\n", qualName, err)
+					failed++
 					continue
 				}
+				generated++
 			}
 			continue
 		}
@@ -114,18 +115,31 @@ func runGenerate(cmd *cobra.Command, args []string) error {
 			qualName := fn.QualifiedName()
 			cases, ok := batchResult[qualName]
 			if !ok || len(cases) == 0 {
-				fmt.Fprintf(os.Stderr, "  Warning: no test cases returned for %s\n", qualName)
+				fmt.Fprintf(os.Stderr, "  FAILED: no test cases returned for %s\n", qualName)
+				failed++
 				continue
 			}
 			fmt.Printf("  %s: %d test cases\n", qualName, len(cases))
 
 			if err := rend.RenderTestFile(pkg, fn, cases); err != nil {
-				fmt.Fprintf(os.Stderr, "  Warning: failed to render %s: %v\n", qualName, err)
+				fmt.Fprintf(os.Stderr, "  FAILED render: %s: %v\n", qualName, err)
+				failed++
+				continue
 			}
+			generated++
 		}
 	}
 
-	fmt.Println("\nDone. Run 'goautotest record ./...' to capture golden snapshots.")
+	fmt.Printf("\nGenerated: %d, Failed: %d\n", generated, failed)
+
+	if generated == 0 && totalFuncs > 0 {
+		return fmt.Errorf("generation failed — no tests were produced. Check your AI backend configuration.")
+	}
+	if failed > 0 {
+		return fmt.Errorf("%d functions failed to generate", failed)
+	}
+
+	fmt.Println("Run 'goautotest record ./...' to capture golden snapshots.")
 	return nil
 }
 
