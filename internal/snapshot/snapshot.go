@@ -44,7 +44,7 @@ func NewResult(values ...any) Result {
 // Match compares the actual result against the golden snapshot file.
 // If UPDATE_SNAPSHOTS=true, it writes the actual result as the new snapshot.
 //
-// pkgPath is the Go import path of the package under test (e.g., "goautotest/internal/auth").
+// pkgPath is the Go import path of the package under test (e.g., "github.com/trashguy/goautotest/internal/auth").
 // Snapshots are stored at <project-root>/.goautotest/snapshots/<pkgPath>/<testName>.snap.json.
 func Match(t *testing.T, pkgPath string, actual Result) {
 	t.Helper()

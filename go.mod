@@ -1,4 +1,4 @@
-module goautotest
+module github.com/trashguy/goautotest
 
 go 1.23
 

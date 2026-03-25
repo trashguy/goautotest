@@ -2,7 +2,7 @@ package cmd
 
 import (
 	"fmt"
-	"goautotest/internal/auth"
+	"github.com/trashguy/goautotest/internal/auth"
 
 	"github.com/spf13/cobra"
 )

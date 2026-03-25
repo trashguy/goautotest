@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"strings"
 
-	"goautotest/internal/analysis"
+	"github.com/trashguy/goautotest/internal/analysis"
 )
 
 // TestCase represents a single test case with named inputs.

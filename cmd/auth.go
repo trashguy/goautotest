@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"goautotest/internal/auth"
+	"github.com/trashguy/goautotest/internal/auth"
 	"io"
 	"net/http"
 	"os"

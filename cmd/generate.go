@@ -2,10 +2,10 @@ package cmd
 
 import (
 	"fmt"
-	"goautotest/internal/analysis"
-	"goautotest/internal/auth"
-	"goautotest/internal/generator"
-	"goautotest/internal/renderer"
+	"github.com/trashguy/goautotest/internal/analysis"
+	"github.com/trashguy/goautotest/internal/auth"
+	"github.com/trashguy/goautotest/internal/generator"
+	"github.com/trashguy/goautotest/internal/renderer"
 	"os"
 
 	"github.com/spf13/cobra"

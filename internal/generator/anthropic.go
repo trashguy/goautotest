@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"goautotest/internal/analysis"
+	"github.com/trashguy/goautotest/internal/analysis"
 
 	anthropic "github.com/anthropics/anthropic-sdk-go"
 	"github.com/anthropics/anthropic-sdk-go/option"

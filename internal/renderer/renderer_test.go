@@ -1,8 +1,8 @@
 package renderer
 
 import (
-	"goautotest/internal/analysis"
-	"goautotest/internal/generator"
+	"github.com/trashguy/goautotest/internal/analysis"
+	"github.com/trashguy/goautotest/internal/generator"
 	"os"
 	"path/filepath"
 	"testing"
@@ -13,13 +13,13 @@ func TestRenderTestFile(t *testing.T) {
 
 	pkg := analysis.PackageInfo{
 		Name: "examplepkg",
-		Path: "goautotest/testdata/examplepkg",
+		Path: "github.com/trashguy/goautotest/testdata/examplepkg",
 		Dir:  tmpDir,
 	}
 
 	fn := analysis.FuncInfo{
 		Package:     "examplepkg",
-		PackagePath: "goautotest/testdata/examplepkg",
+		PackagePath: "github.com/trashguy/goautotest/testdata/examplepkg",
 		PackageDir:  tmpDir,
 		Name:        "ParseEmail",
 		Params: []analysis.ParamInfo{
@@ -75,18 +75,18 @@ func TestRenderWithContext(t *testing.T) {
 
 	pkg := analysis.PackageInfo{
 		Name: "examplepkg",
-		Path: "goautotest/testdata/examplepkg",
+		Path: "github.com/trashguy/goautotest/testdata/examplepkg",
 		Dir:  tmpDir,
 	}
 
 	fn := analysis.FuncInfo{
 		Package:     "examplepkg",
-		PackagePath: "goautotest/testdata/examplepkg",
+		PackagePath: "github.com/trashguy/goautotest/testdata/examplepkg",
 		PackageDir:  tmpDir,
 		Name:        "ValidateUser",
 		Params: []analysis.ParamInfo{
 			{Name: "ctx", TypeStr: "context.Context", Kind: "named"},
-			{Name: "req", TypeStr: "goautotest/testdata/examplepkg.UserRequest", Kind: "named"},
+			{Name: "req", TypeStr: "github.com/trashguy/goautotest/testdata/examplepkg.UserRequest", Kind: "named"},
 		},
 		Results: []analysis.ResultInfo{
 			{TypeStr: "*goautotest/testdata/examplepkg.UserResponse"},

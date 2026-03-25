@@ -3,7 +3,7 @@ package cmd
 import (
 	"encoding/json"
 	"fmt"
-	"goautotest/internal/analysis"
+	"github.com/trashguy/goautotest/internal/analysis"
 
 	"github.com/spf13/cobra"
 )

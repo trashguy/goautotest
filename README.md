@@ -11,7 +11,7 @@ A Go test generation tool that uses AST analysis to discover exported functions 
 - [Quick Start](#quick-start)
   - [Install](#install)
   - [Authenticate](#authenticate)
-  - [Set Up Pre-Commit Hook](#set-up-pre-commit-hook)
+  - [Set Up Pre-Commit](#set-up-pre-commit)
   - [Or Run Manually](#or-run-manually)
   - [Override Model or Backend](#override-model-or-backend)
 - [Excluding Functions](#excluding-functions)
@@ -76,9 +76,7 @@ The AI never predicts outputs. It only picks interesting inputs.
 ### Install
 
 ```bash
-go install goautotest@latest
-# or build from source
-git clone <repo> && cd goautotest && go build -o goautotest .
+go install github.com/trashguy/goautotest@latest
 ```
 
 ### Authenticate
@@ -92,17 +90,37 @@ export ANTHROPIC_API_KEY=sk-ant-...    # Anthropic API
 export GITHUB_TOKEN=ghp_...            # GitHub Models API
 ```
 
-### Set Up Pre-Commit Hook
+### Set Up Pre-Commit
+
+Using the [pre-commit](https://pre-commit.com) framework:
+
+```bash
+pip install pre-commit
+```
+
+Add to your `.pre-commit-config.yaml`:
+
+```yaml
+repos:
+  - repo: https://github.com/trashguy/goautotest
+    rev: main
+    hooks:
+      - id: goautotest
+```
+
+Then install and run:
+
+```bash
+pre-commit install                     # auto-run on git commit
+pre-commit run goautotest              # run on demand
+pre-commit run goautotest --all-files  # run against everything
+```
+
+Or use the built-in git hook (no pre-commit framework needed):
 
 ```bash
 goautotest hook install
 ```
-
-Now when you commit `.go` files, the hook automatically:
-1. Checks which functions changed
-2. Generates tests for stale/missing functions only
-3. Records golden snapshots
-4. Stages snapshot changes with your commit
 
 ### Or Run Manually
 

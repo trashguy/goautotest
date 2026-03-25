@@ -2,8 +2,8 @@ package cmd
 
 import (
 	"fmt"
-	"goautotest/internal/analysis"
-	"goautotest/internal/renderer"
+	"github.com/trashguy/goautotest/internal/analysis"
+	"github.com/trashguy/goautotest/internal/renderer"
 	"os"
 	"os/exec"
 

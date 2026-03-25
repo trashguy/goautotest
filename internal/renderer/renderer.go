@@ -11,8 +11,8 @@ import (
 	"strings"
 	"text/template"
 
-	"goautotest/internal/analysis"
-	"goautotest/internal/generator"
+	"github.com/trashguy/goautotest/internal/analysis"
+	"github.com/trashguy/goautotest/internal/generator"
 )
 
 // Renderer produces _test.go files from function signatures and test cases.
@@ -123,7 +123,7 @@ func New() *Renderer {
 
 // RenderTestFile generates and writes a _test.go file for the given function.
 func (r *Renderer) RenderTestFile(pkg analysis.PackageInfo, fn analysis.FuncInfo, cases []generator.TestCase) error {
-	isSelfTest := fn.PackagePath == "goautotest/internal/snapshot"
+	isSelfTest := fn.PackagePath == "github.com/trashguy/goautotest/internal/snapshot"
 	data := templateData{
 		Package:    pkg.Name,
 		Func:       fn,
@@ -171,9 +171,9 @@ func computeImports(fn analysis.FuncInfo) []string {
 
 	// Only add snapshot/fmt if we'll actually emit the snapshot call (not receivers, not self-test)
 	isReceiver := fn.Receiver != nil
-	isSelfTest := fn.PackagePath == "goautotest/internal/snapshot"
+	isSelfTest := fn.PackagePath == "github.com/trashguy/goautotest/internal/snapshot"
 	if !isReceiver && !isSelfTest {
-		imports["goautotest/internal/snapshot"] = true
+		imports["github.com/trashguy/goautotest/internal/snapshot"] = true
 		imports["fmt"] = true // used by panic recovery
 	}
 
@@ -239,7 +239,7 @@ func computeImports(fn analysis.FuncInfo) []string {
 }
 
 // extractImportPath pulls the import path from a fully qualified type like
-// "goautotest/internal/analysis.FuncInfo" → "goautotest/internal/analysis"
+// "github.com/trashguy/goautotest/internal/analysis.FuncInfo" → "github.com/trashguy/goautotest/internal/analysis"
 func extractImportPath(typeStr string) string {
 	// Strip pointer/slice prefixes
 	s := typeStr
@@ -268,8 +268,8 @@ func exportedName(name string) string {
 }
 
 // localType converts a fully qualified type to its shortest usable form in the given package.
-// For same-package types: "goautotest/internal/analysis.FuncInfo" → "FuncInfo" (when in analysis pkg)
-// For cross-package types: "goautotest/internal/analysis.FuncInfo" → "analysis.FuncInfo" (when in generator pkg)
+// For same-package types: "github.com/trashguy/goautotest/internal/analysis.FuncInfo" → "FuncInfo" (when in analysis pkg)
+// For cross-package types: "github.com/trashguy/goautotest/internal/analysis.FuncInfo" → "analysis.FuncInfo" (when in generator pkg)
 // Keeps stdlib types like "context.Context" as-is.
 func localType(typeStr string, currentPkgPath string) string {
 	// Handle pointer/slice prefixes

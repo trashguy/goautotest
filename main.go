@@ -1,7 +1,7 @@
 package main
 
 import (
-	"goautotest/cmd"
+	"github.com/trashguy/goautotest/cmd"
 	"os"
 )
 

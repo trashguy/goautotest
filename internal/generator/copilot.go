@@ -9,8 +9,8 @@ import (
 	"net/http"
 	"time"
 
-	"goautotest/internal/analysis"
-	"goautotest/internal/auth"
+	"github.com/trashguy/goautotest/internal/analysis"
+	"github.com/trashguy/goautotest/internal/auth"
 )
 
 const defaultCopilotEndpoint = "https://api.individual.githubcopilot.com/chat/completions"

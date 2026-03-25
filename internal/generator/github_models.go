@@ -8,7 +8,7 @@ import (
 	"io"
 	"net/http"
 
-	"goautotest/internal/analysis"
+	"github.com/trashguy/goautotest/internal/analysis"
 )
 
 const defaultGitHubModelsEndpoint = "https://models.github.ai/inference/chat/completions"

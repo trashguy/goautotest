@@ -2,7 +2,7 @@ package cmd
 
 import (
 	"fmt"
-	"goautotest/internal/analysis"
+	"github.com/trashguy/goautotest/internal/analysis"
 	"os"
 
 	"github.com/spf13/cobra"
