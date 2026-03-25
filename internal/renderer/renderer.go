@@ -367,7 +367,9 @@ func {{$fn.TestFuncName}}(t *testing.T) {
 			t.Skip("receiver initialization required — implement and remove this skip")
 {{else if $selfTest}}
 			{{resultVars $fn}}{{$fn.Name}}({{callArgs $fn}})
+{{- if snapshotArgs $fn}}
 			_ = {{snapshotArgs $fn}}
+{{- end}}
 {{else}}
 			defer func() {
 				if r := recover(); r != nil {

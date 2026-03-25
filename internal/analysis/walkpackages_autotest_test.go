@@ -21,44 +21,60 @@ func TestAutotest_WalkPackages(t *testing.T) {
 		skip      string
 	}{
 		{
-			name:      "empty_patterns",
-			inputJSON: `{"patterns":[]}`,
-		},
-		{
-			name:      "single_valid_pattern",
-			inputJSON: `{"patterns":["./..."]}`,
-		},
-		{
-			name:      "multiple_valid_patterns",
-			inputJSON: `{"patterns":["./pkg1","./pkg2","./pkg3"]}`,
-		},
-		{
-			name:      "invalid_pattern",
-			inputJSON: `{"patterns":["invalid/pattern"]}`,
-		},
-		{
-			name:      "malformed_pattern",
-			inputJSON: `{"patterns":["./pkg1/../..//pkg2"]}`,
-		},
-		{
-			name:      "unicode_pattern",
-			inputJSON: `{"patterns":["./pkg/日本語"]}`,
-		},
-		{
-			name:      "long_pattern",
-			inputJSON: `{"patterns":["./this/is/a/very/long/path/that/keeps/going/and/going/and/going"]}`,
-		},
-		{
-			name:      "pattern_with_special_chars",
-			inputJSON: `{"patterns":["./pkg1/!@#$%^\u0026*()"]}`,
-		},
-		{
 			name:      "nil_patterns",
 			inputJSON: `{"patterns":null}`,
 		},
 		{
-			name:      "off_by_one_pattern",
-			inputJSON: `{"patterns":["./pkg1","./pkg2","./pkg3/../pkg4"]}`,
+			name:      "empty_patterns",
+			inputJSON: `{"patterns":[]}`,
+		},
+		{
+			name:      "single_dot_current",
+			inputJSON: `{"patterns":["."]}`,
+		},
+		{
+			name:      "standard_library",
+			inputJSON: `{"patterns":["fmt"]}`,
+		},
+		{
+			name:      "multiple_std_packages",
+			inputJSON: `{"patterns":["fmt","os","strings"]}`,
+		},
+		{
+			name:      "nonexistent_package",
+			inputJSON: `{"patterns":["nonexistent/fake/package"]}`,
+		},
+		{
+			name:      "wildcard_pattern",
+			inputJSON: `{"patterns":["./..."]}`,
+		},
+		{
+			name:      "empty_string_pattern",
+			inputJSON: `{"patterns":[""]}`,
+		},
+		{
+			name:      "invalid_characters",
+			inputJSON: `{"patterns":["package!@#$%"]}`,
+		},
+		{
+			name:      "unicode_package_name",
+			inputJSON: `{"patterns":["日本語/パッケージ"]}`,
+		},
+		{
+			name:      "very_long_pattern",
+			inputJSON: `{"patterns":["very/long/package/path/that/goes/on/and/on/and/should/not/exist/anywhere"]}`,
+		},
+		{
+			name:      "relative_path",
+			inputJSON: `{"patterns":["../something"]}`,
+		},
+		{
+			name:      "absolute_path",
+			inputJSON: `{"patterns":["/absolute/path/package"]}`,
+		},
+		{
+			name:      "mixed_valid_invalid",
+			inputJSON: `{"patterns":["fmt","nonexistent","os"]}`,
 		},
 	}
 

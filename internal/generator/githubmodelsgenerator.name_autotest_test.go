@@ -14,43 +14,23 @@ func TestAutotest_GitHubModelsGenerator_Name(t *testing.T) {
 		skip      string
 	}{
 		{
-			name:      "basic_case",
+			name:      "basic_name_retrieval",
 			inputJSON: `{}`,
 		},
 		{
-			name:      "empty_context",
+			name:      "name_after_initialization",
 			inputJSON: `{}`,
 		},
 		{
-			name:      "nil_pointer",
+			name:      "name_consistency_check",
 			inputJSON: `{}`,
 		},
 		{
-			name:      "unicode_edge_case",
+			name:      "name_immutability_test",
 			inputJSON: `{}`,
 		},
 		{
-			name:      "long_name",
-			inputJSON: `{}`,
-		},
-		{
-			name:      "special_characters",
-			inputJSON: `{}`,
-		},
-		{
-			name:      "adversarial_input",
-			inputJSON: `{}`,
-		},
-		{
-			name:      "boundary_case",
-			inputJSON: `{}`,
-		},
-		{
-			name:      "happy_path",
-			inputJSON: `{}`,
-		},
-		{
-			name:      "error_triggering",
+			name:      "name_method_call",
 			inputJSON: `{}`,
 		},
 	}

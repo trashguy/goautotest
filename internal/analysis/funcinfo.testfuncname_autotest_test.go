@@ -18,40 +18,40 @@ func TestAutotest_FuncInfo_TestFuncName(t *testing.T) {
 			inputJSON: `{}`,
 		},
 		{
-			name:      "valid_simple_function_name",
-			inputJSON: `{}`,
+			name:      "basic_function",
+			inputJSON: `{"FunctionName":"CreateUser","PackageName":"user"}`,
 		},
 		{
-			name:      "valid_long_function_name",
-			inputJSON: `{}`,
+			name:      "empty_package_name",
+			inputJSON: `{"FunctionName":"CreateUser","PackageName":""}`,
 		},
 		{
-			name:      "valid_unicode_function_name",
-			inputJSON: `{}`,
+			name:      "empty_function_name",
+			inputJSON: `{"FunctionName":"","PackageName":"user"}`,
 		},
 		{
-			name:      "valid_function_name_with_numbers",
-			inputJSON: `{}`,
+			name:      "both_empty",
+			inputJSON: `{"FunctionName":"","PackageName":""}`,
 		},
 		{
-			name:      "valid_function_name_with_special_chars",
-			inputJSON: `{}`,
+			name:      "service_function",
+			inputJSON: `{"FunctionName":"CreateUser","PackageName":"autotest","StructName":"UserService"}`,
 		},
 		{
-			name:      "adversarial_injection_attempt",
-			inputJSON: `{}`,
+			name:      "unicode_names",
+			inputJSON: `{"FunctionName":"创建用户","PackageName":"测试"}`,
 		},
 		{
-			name:      "adversarial_unicode_edge_case",
-			inputJSON: `{}`,
+			name:      "long_names",
+			inputJSON: `{"FunctionName":"veryLongFunctionNameThatExceedsNormalLength","PackageName":"verylongpackagenamewithlotsofsymbols"}`,
 		},
 		{
-			name:      "error_triggering_empty_struct",
-			inputJSON: `{}`,
+			name:      "special_chars",
+			inputJSON: `{"FunctionName":"func_name","PackageName":"pkg-name"}`,
 		},
 		{
-			name:      "error_triggering_invalid_format",
-			inputJSON: `{}`,
+			name:      "nested_struct",
+			inputJSON: `{"FunctionName":"Get","PackageName":"api","StructName":"HTTP.Client"}`,
 		},
 	}
 

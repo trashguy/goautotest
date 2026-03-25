@@ -1,0 +1,6 @@
+{
+  "values": [
+    null
+  ],
+  "error": "requesting copilot token: Get \"https://api.github.com/copilot_internal/v2/token\": net/http: invalid header field value for \"Authorization\""
+}

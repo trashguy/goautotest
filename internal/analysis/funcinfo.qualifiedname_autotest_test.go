@@ -14,44 +14,44 @@ func TestAutotest_FuncInfo_QualifiedName(t *testing.T) {
 		skip      string
 	}{
 		{
-			name:      "empty_struct",
-			inputJSON: `{"r":{}}`,
+			name:      "empty_function_name",
+			inputJSON: `{"r":{"Name":"","Recv":null,"Type":""}}`,
 		},
 		{
-			name:      "nil_fields",
-			inputJSON: `{"r":{"FuncName":null,"TypeName":null}}`,
+			name:      "function_no_receiver",
+			inputJSON: `{"r":{"Name":"TestFunction","Recv":null,"Type":"func()"}}`,
 		},
 		{
-			name:      "empty_strings",
-			inputJSON: `{"r":{"FuncName":"","TypeName":""}}`,
+			name:      "method_with_receiver",
+			inputJSON: `{"r":{"Name":"TestMethod","Recv":{"Name":"r","Type":"*MyStruct"},"Type":"func()"}}`,
 		},
 		{
-			name:      "valid_method",
-			inputJSON: `{"r":{"FuncName":"MyMethod","TypeName":"MyType"}}`,
+			name:      "empty_receiver_type",
+			inputJSON: `{"r":{"Name":"Method","Recv":{"Name":"r","Type":""},"Type":"func()"}}`,
 		},
 		{
-			name:      "valid_function",
-			inputJSON: `{"r":{"FuncName":"MyFunction","TypeName":null}}`,
+			name:      "unicode_function_name",
+			inputJSON: `{"r":{"Name":"測試函數","Recv":null,"Type":"func()"}}`,
 		},
 		{
-			name:      "unicode_characters",
-			inputJSON: `{"r":{"FuncName":"方法","TypeName":"类型"}}`,
+			name:      "unicode_receiver_type",
+			inputJSON: `{"r":{"Name":"Method","Recv":{"Name":"r","Type":"測試型別"},"Type":"func()"}}`,
 		},
 		{
-			name:      "long_typename",
-			inputJSON: `{"r":{"FuncName":"Func","TypeName":"AReallyLongTypeNameThatExceedsNormalLength"}}`,
+			name:      "long_function_name",
+			inputJSON: `{"r":{"Name":"VeryLongFunctionNameThatMightCauseIssues","Recv":null,"Type":"func()"}}`,
 		},
 		{
-			name:      "long_funcname",
-			inputJSON: `{"r":{"FuncName":"AReallyLongFunctionNameThatExceedsNormalLength","TypeName":"Type"}}`,
+			name:      "special_chars_in_names",
+			inputJSON: `{"r":{"Name":"func_with_underscore","Recv":{"Name":"r","Type":"Type_With_Underscore"},"Type":"func()"}}`,
 		},
 		{
-			name:      "special_characters",
-			inputJSON: `{"r":{"FuncName":"Func#456","TypeName":"Type@123"}}`,
+			name:      "pointer_receiver",
+			inputJSON: `{"r":{"Name":"PointerMethod","Recv":{"Name":"ptr","Type":"*SomeType"},"Type":"func()"}}`,
 		},
 		{
-			name:      "malformed_data",
-			inputJSON: `{"r":{"FuncName":"FuncName\u003cscript\u003ealert('xss')\u003c/script\u003e","TypeName":"TypeName"}}`,
+			name:      "interface_receiver",
+			inputJSON: `{"r":{"Name":"InterfaceMethod","Recv":{"Name":"i","Type":"SomeInterface"},"Type":"func()"}}`,
 		},
 	}
 

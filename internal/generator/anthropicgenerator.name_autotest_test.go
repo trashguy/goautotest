@@ -14,43 +14,23 @@ func TestAutotest_AnthropicGenerator_Name(t *testing.T) {
 		skip      string
 	}{
 		{
-			name:      "basic_case",
+			name:      "basic_name_retrieval",
 			inputJSON: `{}`,
 		},
 		{
-			name:      "empty_context",
+			name:      "name_method_call",
 			inputJSON: `{}`,
 		},
 		{
-			name:      "nil_context",
+			name:      "generator_name_access",
 			inputJSON: `{}`,
 		},
 		{
-			name:      "unicode_edge_case",
+			name:      "anthropic_name_check",
 			inputJSON: `{}`,
 		},
 		{
-			name:      "long_string_edge_case",
-			inputJSON: `{}`,
-		},
-		{
-			name:      "special_characters",
-			inputJSON: `{}`,
-		},
-		{
-			name:      "adversarial_injection",
-			inputJSON: `{}`,
-		},
-		{
-			name:      "boundary_case",
-			inputJSON: `{}`,
-		},
-		{
-			name:      "unexpected_input",
-			inputJSON: `{}`,
-		},
-		{
-			name:      "happy_path",
+			name:      "name_function_execution",
 			inputJSON: `{}`,
 		},
 	}

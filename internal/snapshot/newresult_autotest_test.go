@@ -19,44 +19,44 @@ func TestAutotest_NewResult(t *testing.T) {
 		skip      string
 	}{
 		{
-			name:      "empty_values",
+			name:      "nil_values",
+			inputJSON: `{"values":null}`,
+		},
+		{
+			name:      "empty_slice",
 			inputJSON: `{"values":[]}`,
 		},
 		{
-			name:      "single_nil_value",
+			name:      "single_non_error",
+			inputJSON: `{"values":["hello"]}`,
+		},
+		{
+			name:      "single_nil",
 			inputJSON: `{"values":[null]}`,
 		},
 		{
-			name:      "single_error_value",
-			inputJSON: `{"values":[{"error":"test error"}]}`,
-		},
-		{
-			name:      "multiple_values_with_error",
-			inputJSON: `{"values":[42,"hello",{"error":"test error"}]}`,
-		},
-		{
 			name:      "multiple_values_no_error",
-			inputJSON: `{"values":[42,"hello",true]}`,
+			inputJSON: `{"values":["result",42,true]}`,
 		},
 		{
-			name:      "max_int_value",
-			inputJSON: `{"values":[9223372036854776000]}`,
+			name:      "multiple_values_with_nil_error",
+			inputJSON: `{"values":["result",42,null]}`,
 		},
 		{
-			name:      "unicode_strings",
-			inputJSON: `{"values":["日本語","emoji 😊"]}`,
+			name:      "single_string_value",
+			inputJSON: `{"values":["success"]}`,
 		},
 		{
-			name:      "malformed_data",
-			inputJSON: `{"values":["\u003cscript\u003ealert('xss')\u003c/script\u003e",{"key":"value"}]}`,
+			name:      "mixed_types",
+			inputJSON: `{"values":[123,"text",false,3.14]}`,
 		},
 		{
-			name:      "off_by_one_error",
-			inputJSON: `{"values":[42,"hello",{"error":""}]}`,
+			name:      "large_slice",
+			inputJSON: `{"values":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]}`,
 		},
 		{
-			name:      "nested_structures",
-			inputJSON: `{"values":[{"nested":{"key":"value"}},{"error":"nested error"}]}`,
+			name:      "unicode_values",
+			inputJSON: `{"values":["日本語","🚀","café"]}`,
 		},
 	}
 

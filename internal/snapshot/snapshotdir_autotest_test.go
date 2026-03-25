@@ -14,43 +14,23 @@ func TestAutotest_SnapshotDir(t *testing.T) {
 		skip      string
 	}{
 		{
-			name:      "default_case",
+			name:      "basic_call",
 			inputJSON: `{}`,
 		},
 		{
-			name:      "empty_directory",
+			name:      "multiple_calls",
 			inputJSON: `{}`,
 		},
 		{
-			name:      "unicode_directory",
+			name:      "concurrent_call_1",
 			inputJSON: `{}`,
 		},
 		{
-			name:      "max_path_length",
+			name:      "concurrent_call_2",
 			inputJSON: `{}`,
 		},
 		{
-			name:      "relative_path_edge_case",
-			inputJSON: `{}`,
-		},
-		{
-			name:      "malformed_path",
-			inputJSON: `{}`,
-		},
-		{
-			name:      "path_injection_attempt",
-			inputJSON: `{}`,
-		},
-		{
-			name:      "nonexistent_directory",
-			inputJSON: `{}`,
-		},
-		{
-			name:      "special_characters_in_path",
-			inputJSON: `{}`,
-		},
-		{
-			name:      "happy_path",
+			name:      "repeated_invocation",
 			inputJSON: `{}`,
 		},
 	}

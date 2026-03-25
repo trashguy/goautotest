@@ -20,44 +20,44 @@ func TestAutotest_AnthropicGenerator_GenerateInputs(t *testing.T) {
 		skip      string
 	}{
 		{
-			name:      "empty_funcinfo",
-			inputJSON: `{"fn":{}}`,
-		},
-		{
-			name:      "minimal_funcinfo",
-			inputJSON: `{"fn":{"Name":"","Params":[],"Results":[]}}`,
-		},
-		{
-			name:      "single_param_no_result",
-			inputJSON: `{"fn":{"Name":"TestFunc","Params":[{"Name":"x","Type":"int"}],"Results":[]}}`,
-		},
-		{
-			name:      "single_param_single_result",
-			inputJSON: `{"fn":{"Name":"TestFunc","Params":[{"Name":"x","Type":"int"}],"Results":[{"Name":"","Type":"string"}]}}`,
-		},
-		{
-			name:      "multiple_params_multiple_results",
-			inputJSON: `{"fn":{"Name":"ComplexFunc","Params":[{"Name":"a","Type":"int"},{"Name":"b","Type":"string"}],"Results":[{"Name":"res1","Type":"bool"},{"Name":"res2","Type":"error"}]}}`,
-		},
-		{
-			name:      "empty_name",
-			inputJSON: `{"fn":{"Name":"","Params":[{"Name":"x","Type":"int"}],"Results":[{"Name":"","Type":"string"}]}}`,
+			name:      "empty_function_name",
+			inputJSON: `{"fn":{"File":"test.go","Line":1,"Name":"","Package":"main","Params":[],"Results":[]}}`,
 		},
 		{
 			name:      "nil_params",
-			inputJSON: `{"fn":{"Name":"NilParamsFunc","Params":null,"Results":[{"Name":"res","Type":"int"}]}}`,
+			inputJSON: `{"fn":{"File":"test.go","Line":1,"Name":"TestFunc","Package":"main","Params":null,"Results":[]}}`,
 		},
 		{
 			name:      "nil_results",
-			inputJSON: `{"fn":{"Name":"NilResultsFunc","Params":[{"Name":"x","Type":"int"}],"Results":null}}`,
+			inputJSON: `{"fn":{"File":"test.go","Line":1,"Name":"TestFunc","Package":"main","Params":[],"Results":null}}`,
 		},
 		{
-			name:      "unicode_name",
-			inputJSON: `{"fn":{"Name":"テスト関数","Params":[{"Name":"x","Type":"int"}],"Results":[{"Name":"結果","Type":"string"}]}}`,
+			name:      "empty_package",
+			inputJSON: `{"fn":{"File":"test.go","Line":1,"Name":"TestFunc","Package":"","Params":[],"Results":[]}}`,
 		},
 		{
-			name:      "malformed_type",
-			inputJSON: `{"fn":{"Name":"MalformedFunc","Params":[{"Name":"x","Type":"!!!invalid!!!"}],"Results":[{"Name":"res","Type":"string"}]}}`,
+			name:      "empty_file",
+			inputJSON: `{"fn":{"File":"","Line":1,"Name":"TestFunc","Package":"main","Params":[],"Results":[]}}`,
+		},
+		{
+			name:      "zero_line",
+			inputJSON: `{"fn":{"File":"test.go","Line":0,"Name":"TestFunc","Package":"main","Params":[],"Results":[]}}`,
+		},
+		{
+			name:      "negative_line",
+			inputJSON: `{"fn":{"File":"test.go","Line":-1,"Name":"TestFunc","Package":"main","Params":[],"Results":[]}}`,
+		},
+		{
+			name:      "unicode_function_name",
+			inputJSON: `{"fn":{"File":"test.go","Line":1,"Name":"测试函数","Package":"main","Params":[],"Results":[]}}`,
+		},
+		{
+			name:      "special_chars_in_name",
+			inputJSON: `{"fn":{"File":"test.go","Line":1,"Name":"Test$Func%With@Special#Chars","Package":"main","Params":[],"Results":[]}}`,
+		},
+		{
+			name:      "valid_basic_function",
+			inputJSON: `{"fn":{"File":"math.go","Line":42,"Name":"Add","Package":"math","Params":[{"Name":"a","Type":"int"},{"Name":"b","Type":"int"}],"Results":[{"Name":"","Type":"int"}]}}`,
 		},
 	}
 

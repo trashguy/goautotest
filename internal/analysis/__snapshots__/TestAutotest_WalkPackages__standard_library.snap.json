@@ -1,0 +1,1277 @@
+{
+  "values": [
+    [
+      {
+        "Name": "fmt",
+        "Path": "fmt",
+        "Dir": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt",
+        "Functions": [
+          {
+            "Package": "fmt",
+            "PackagePath": "fmt",
+            "PackageDir": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt",
+            "Name": "Errorf",
+            "Receiver": null,
+            "Params": [
+              {
+                "Name": "format",
+                "TypeStr": "string",
+                "Kind": "basic"
+              },
+              {
+                "Name": "a",
+                "TypeStr": "[]any",
+                "Kind": "slice"
+              }
+            ],
+            "Results": [
+              {
+                "Name": "",
+                "TypeStr": "error",
+                "IsError": true
+              }
+            ],
+            "Doc": "Errorf formats according to a format specifier and returns the string as a\nvalue that satisfies error.\n\nIf the format specifier includes a %w verb with an error operand,\nthe returned error will implement an Unwrap method returning the operand.\nIf there is more than one %w verb, the returned error will implement an\nUnwrap method returning a []error containing all the %w operands in the\norder they appear in the arguments.\nIt is invalid to supply the %w verb with an operand that does not implement\nthe error interface. The %w verb is otherwise a synonym for %v.\n",
+            "Filename": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt/errors.go",
+            "Line": 22,
+            "SignatureHash": "3e3468d903993cb0"
+          },
+          {
+            "Package": "fmt",
+            "PackagePath": "fmt",
+            "PackageDir": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt",
+            "Name": "Error",
+            "Receiver": {
+              "Name": "e",
+              "TypeName": "wrapError",
+              "Pointer": true
+            },
+            "Params": null,
+            "Results": [
+              {
+                "Name": "",
+                "TypeStr": "string",
+                "IsError": false
+              }
+            ],
+            "Doc": "",
+            "Filename": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt/errors.go",
+            "Line": 59,
+            "SignatureHash": "0de85934a0fe2de2"
+          },
+          {
+            "Package": "fmt",
+            "PackagePath": "fmt",
+            "PackageDir": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt",
+            "Name": "Unwrap",
+            "Receiver": {
+              "Name": "e",
+              "TypeName": "wrapError",
+              "Pointer": true
+            },
+            "Params": null,
+            "Results": [
+              {
+                "Name": "",
+                "TypeStr": "error",
+                "IsError": true
+              }
+            ],
+            "Doc": "",
+            "Filename": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt/errors.go",
+            "Line": 63,
+            "SignatureHash": "eef96f7309a4e9a2"
+          },
+          {
+            "Package": "fmt",
+            "PackagePath": "fmt",
+            "PackageDir": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt",
+            "Name": "Error",
+            "Receiver": {
+              "Name": "e",
+              "TypeName": "wrapErrors",
+              "Pointer": true
+            },
+            "Params": null,
+            "Results": [
+              {
+                "Name": "",
+                "TypeStr": "string",
+                "IsError": false
+              }
+            ],
+            "Doc": "",
+            "Filename": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt/errors.go",
+            "Line": 72,
+            "SignatureHash": "1f3aae0c5911ebb9"
+          },
+          {
+            "Package": "fmt",
+            "PackagePath": "fmt",
+            "PackageDir": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt",
+            "Name": "Unwrap",
+            "Receiver": {
+              "Name": "e",
+              "TypeName": "wrapErrors",
+              "Pointer": true
+            },
+            "Params": null,
+            "Results": [
+              {
+                "Name": "",
+                "TypeStr": "[]error",
+                "IsError": false
+              }
+            ],
+            "Doc": "",
+            "Filename": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt/errors.go",
+            "Line": 76,
+            "SignatureHash": "563bde6a15cccf57"
+          },
+          {
+            "Package": "fmt",
+            "PackagePath": "fmt",
+            "PackageDir": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt",
+            "Name": "FormatString",
+            "Receiver": null,
+            "Params": [
+              {
+                "Name": "state",
+                "TypeStr": "fmt.State",
+                "Kind": "named"
+              },
+              {
+                "Name": "verb",
+                "TypeStr": "rune",
+                "Kind": "basic"
+              }
+            ],
+            "Results": [
+              {
+                "Name": "",
+                "TypeStr": "string",
+                "IsError": false
+              }
+            ],
+            "Doc": "FormatString returns a string representing the fully qualified formatting\ndirective captured by the [State], followed by the argument verb. ([State] does not\nitself contain the verb.) The result has a leading percent sign followed by any\nflags, the width, and the precision. Missing flags, width, and precision are\nomitted. This function allows a [Formatter] to reconstruct the original\ndirective triggering the call to Format.\n",
+            "Filename": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt/print.go",
+            "Line": 81,
+            "SignatureHash": "b4c7a3fce3763f40"
+          },
+          {
+            "Package": "fmt",
+            "PackagePath": "fmt",
+            "PackageDir": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt",
+            "Name": "Width",
+            "Receiver": {
+              "Name": "p",
+              "TypeName": "pp",
+              "Pointer": true
+            },
+            "Params": null,
+            "Results": [
+              {
+                "Name": "wid",
+                "TypeStr": "int",
+                "IsError": false
+              },
+              {
+                "Name": "ok",
+                "TypeStr": "bool",
+                "IsError": false
+              }
+            ],
+            "Doc": "",
+            "Filename": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt/print.go",
+            "Line": 184,
+            "SignatureHash": "6d2d7620ebe512b9"
+          },
+          {
+            "Package": "fmt",
+            "PackagePath": "fmt",
+            "PackageDir": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt",
+            "Name": "Precision",
+            "Receiver": {
+              "Name": "p",
+              "TypeName": "pp",
+              "Pointer": true
+            },
+            "Params": null,
+            "Results": [
+              {
+                "Name": "prec",
+                "TypeStr": "int",
+                "IsError": false
+              },
+              {
+                "Name": "ok",
+                "TypeStr": "bool",
+                "IsError": false
+              }
+            ],
+            "Doc": "",
+            "Filename": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt/print.go",
+            "Line": 186,
+            "SignatureHash": "f8fd18b7ce6e8550"
+          },
+          {
+            "Package": "fmt",
+            "PackagePath": "fmt",
+            "PackageDir": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt",
+            "Name": "Flag",
+            "Receiver": {
+              "Name": "p",
+              "TypeName": "pp",
+              "Pointer": true
+            },
+            "Params": [
+              {
+                "Name": "b",
+                "TypeStr": "int",
+                "Kind": "basic"
+              }
+            ],
+            "Results": [
+              {
+                "Name": "",
+                "TypeStr": "bool",
+                "IsError": false
+              }
+            ],
+            "Doc": "",
+            "Filename": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt/print.go",
+            "Line": 188,
+            "SignatureHash": "8fe6c286130a489c"
+          },
+          {
+            "Package": "fmt",
+            "PackagePath": "fmt",
+            "PackageDir": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt",
+            "Name": "Write",
+            "Receiver": {
+              "Name": "p",
+              "TypeName": "pp",
+              "Pointer": true
+            },
+            "Params": [
+              {
+                "Name": "b",
+                "TypeStr": "[]byte",
+                "Kind": "slice"
+              }
+            ],
+            "Results": [
+              {
+                "Name": "ret",
+                "TypeStr": "int",
+                "IsError": false
+              },
+              {
+                "Name": "err",
+                "TypeStr": "error",
+                "IsError": true
+              }
+            ],
+            "Doc": "Write implements [io.Writer] so we can call [Fprintf] on a pp (through [State]), for\nrecursive use in custom verbs.\n",
+            "Filename": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt/print.go",
+            "Line": 206,
+            "SignatureHash": "5b7b0458c3ad0b6a"
+          },
+          {
+            "Package": "fmt",
+            "PackagePath": "fmt",
+            "PackageDir": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt",
+            "Name": "WriteString",
+            "Receiver": {
+              "Name": "p",
+              "TypeName": "pp",
+              "Pointer": true
+            },
+            "Params": [
+              {
+                "Name": "s",
+                "TypeStr": "string",
+                "Kind": "basic"
+              }
+            ],
+            "Results": [
+              {
+                "Name": "ret",
+                "TypeStr": "int",
+                "IsError": false
+              },
+              {
+                "Name": "err",
+                "TypeStr": "error",
+                "IsError": true
+              }
+            ],
+            "Doc": "WriteString implements [io.StringWriter] so that we can call [io.WriteString]\non a pp (through state), for efficiency.\n",
+            "Filename": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt/print.go",
+            "Line": 213,
+            "SignatureHash": "230cd57816d3960e"
+          },
+          {
+            "Package": "fmt",
+            "PackagePath": "fmt",
+            "PackageDir": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt",
+            "Name": "Fprintf",
+            "Receiver": null,
+            "Params": [
+              {
+                "Name": "w",
+                "TypeStr": "io.Writer",
+                "Kind": "named"
+              },
+              {
+                "Name": "format",
+                "TypeStr": "string",
+                "Kind": "basic"
+              },
+              {
+                "Name": "a",
+                "TypeStr": "[]any",
+                "Kind": "slice"
+              }
+            ],
+            "Results": [
+              {
+                "Name": "n",
+                "TypeStr": "int",
+                "IsError": false
+              },
+              {
+                "Name": "err",
+                "TypeStr": "error",
+                "IsError": true
+              }
+            ],
+            "Doc": "Fprintf formats according to a format specifier and writes to w.\nIt returns the number of bytes written and any write error encountered.\n",
+            "Filename": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt/print.go",
+            "Line": 222,
+            "SignatureHash": "a473298b16c74f6c"
+          },
+          {
+            "Package": "fmt",
+            "PackagePath": "fmt",
+            "PackageDir": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt",
+            "Name": "Printf",
+            "Receiver": null,
+            "Params": [
+              {
+                "Name": "format",
+                "TypeStr": "string",
+                "Kind": "basic"
+              },
+              {
+                "Name": "a",
+                "TypeStr": "[]any",
+                "Kind": "slice"
+              }
+            ],
+            "Results": [
+              {
+                "Name": "n",
+                "TypeStr": "int",
+                "IsError": false
+              },
+              {
+                "Name": "err",
+                "TypeStr": "error",
+                "IsError": true
+              }
+            ],
+            "Doc": "Printf formats according to a format specifier and writes to standard output.\nIt returns the number of bytes written and any write error encountered.\n",
+            "Filename": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt/print.go",
+            "Line": 232,
+            "SignatureHash": "cd750d2195353f43"
+          },
+          {
+            "Package": "fmt",
+            "PackagePath": "fmt",
+            "PackageDir": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt",
+            "Name": "Sprintf",
+            "Receiver": null,
+            "Params": [
+              {
+                "Name": "format",
+                "TypeStr": "string",
+                "Kind": "basic"
+              },
+              {
+                "Name": "a",
+                "TypeStr": "[]any",
+                "Kind": "slice"
+              }
+            ],
+            "Results": [
+              {
+                "Name": "",
+                "TypeStr": "string",
+                "IsError": false
+              }
+            ],
+            "Doc": "Sprintf formats according to a format specifier and returns the resulting string.\n",
+            "Filename": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt/print.go",
+            "Line": 237,
+            "SignatureHash": "ca29abdfd86322cd"
+          },
+          {
+            "Package": "fmt",
+            "PackagePath": "fmt",
+            "PackageDir": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt",
+            "Name": "Appendf",
+            "Receiver": null,
+            "Params": [
+              {
+                "Name": "b",
+                "TypeStr": "[]byte",
+                "Kind": "slice"
+              },
+              {
+                "Name": "format",
+                "TypeStr": "string",
+                "Kind": "basic"
+              },
+              {
+                "Name": "a",
+                "TypeStr": "[]any",
+                "Kind": "slice"
+              }
+            ],
+            "Results": [
+              {
+                "Name": "",
+                "TypeStr": "[]byte",
+                "IsError": false
+              }
+            ],
+            "Doc": "Appendf formats according to a format specifier, appends the result to the byte\nslice, and returns the updated slice.\n",
+            "Filename": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt/print.go",
+            "Line": 247,
+            "SignatureHash": "f17433b154ab1e30"
+          },
+          {
+            "Package": "fmt",
+            "PackagePath": "fmt",
+            "PackageDir": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt",
+            "Name": "Fprint",
+            "Receiver": null,
+            "Params": [
+              {
+                "Name": "w",
+                "TypeStr": "io.Writer",
+                "Kind": "named"
+              },
+              {
+                "Name": "a",
+                "TypeStr": "[]any",
+                "Kind": "slice"
+              }
+            ],
+            "Results": [
+              {
+                "Name": "n",
+                "TypeStr": "int",
+                "IsError": false
+              },
+              {
+                "Name": "err",
+                "TypeStr": "error",
+                "IsError": true
+              }
+            ],
+            "Doc": "Fprint formats using the default formats for its operands and writes to w.\nSpaces are added between operands when neither is a string.\nIt returns the number of bytes written and any write error encountered.\n",
+            "Filename": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt/print.go",
+            "Line": 260,
+            "SignatureHash": "17858824121db0ce"
+          },
+          {
+            "Package": "fmt",
+            "PackagePath": "fmt",
+            "PackageDir": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt",
+            "Name": "Print",
+            "Receiver": null,
+            "Params": [
+              {
+                "Name": "a",
+                "TypeStr": "[]any",
+                "Kind": "slice"
+              }
+            ],
+            "Results": [
+              {
+                "Name": "n",
+                "TypeStr": "int",
+                "IsError": false
+              },
+              {
+                "Name": "err",
+                "TypeStr": "error",
+                "IsError": true
+              }
+            ],
+            "Doc": "Print formats using the default formats for its operands and writes to standard output.\nSpaces are added between operands when neither is a string.\nIt returns the number of bytes written and any write error encountered.\n",
+            "Filename": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt/print.go",
+            "Line": 271,
+            "SignatureHash": "345940742abdc407"
+          },
+          {
+            "Package": "fmt",
+            "PackagePath": "fmt",
+            "PackageDir": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt",
+            "Name": "Sprint",
+            "Receiver": null,
+            "Params": [
+              {
+                "Name": "a",
+                "TypeStr": "[]any",
+                "Kind": "slice"
+              }
+            ],
+            "Results": [
+              {
+                "Name": "",
+                "TypeStr": "string",
+                "IsError": false
+              }
+            ],
+            "Doc": "Sprint formats using the default formats for its operands and returns the resulting string.\nSpaces are added between operands when neither is a string.\n",
+            "Filename": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt/print.go",
+            "Line": 277,
+            "SignatureHash": "4c8a02f4d38dadff"
+          },
+          {
+            "Package": "fmt",
+            "PackagePath": "fmt",
+            "PackageDir": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt",
+            "Name": "Append",
+            "Receiver": null,
+            "Params": [
+              {
+                "Name": "b",
+                "TypeStr": "[]byte",
+                "Kind": "slice"
+              },
+              {
+                "Name": "a",
+                "TypeStr": "[]any",
+                "Kind": "slice"
+              }
+            ],
+            "Results": [
+              {
+                "Name": "",
+                "TypeStr": "[]byte",
+                "IsError": false
+              }
+            ],
+            "Doc": "Append formats using the default formats for its operands, appends the result to\nthe byte slice, and returns the updated slice.\n",
+            "Filename": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt/print.go",
+            "Line": 287,
+            "SignatureHash": "13eb570d1de8a9c1"
+          },
+          {
+            "Package": "fmt",
+            "PackagePath": "fmt",
+            "PackageDir": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt",
+            "Name": "Fprintln",
+            "Receiver": null,
+            "Params": [
+              {
+                "Name": "w",
+                "TypeStr": "io.Writer",
+                "Kind": "named"
+              },
+              {
+                "Name": "a",
+                "TypeStr": "[]any",
+                "Kind": "slice"
+              }
+            ],
+            "Results": [
+              {
+                "Name": "n",
+                "TypeStr": "int",
+                "IsError": false
+              },
+              {
+                "Name": "err",
+                "TypeStr": "error",
+                "IsError": true
+              }
+            ],
+            "Doc": "Fprintln formats using the default formats for its operands and writes to w.\nSpaces are always added between operands and a newline is appended.\nIt returns the number of bytes written and any write error encountered.\n",
+            "Filename": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt/print.go",
+            "Line": 302,
+            "SignatureHash": "aa1dd8e634b0ea89"
+          },
+          {
+            "Package": "fmt",
+            "PackagePath": "fmt",
+            "PackageDir": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt",
+            "Name": "Println",
+            "Receiver": null,
+            "Params": [
+              {
+                "Name": "a",
+                "TypeStr": "[]any",
+                "Kind": "slice"
+              }
+            ],
+            "Results": [
+              {
+                "Name": "n",
+                "TypeStr": "int",
+                "IsError": false
+              },
+              {
+                "Name": "err",
+                "TypeStr": "error",
+                "IsError": true
+              }
+            ],
+            "Doc": "Println formats using the default formats for its operands and writes to standard output.\nSpaces are always added between operands and a newline is appended.\nIt returns the number of bytes written and any write error encountered.\n",
+            "Filename": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt/print.go",
+            "Line": 313,
+            "SignatureHash": "943a0e7d44371841"
+          },
+          {
+            "Package": "fmt",
+            "PackagePath": "fmt",
+            "PackageDir": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt",
+            "Name": "Sprintln",
+            "Receiver": null,
+            "Params": [
+              {
+                "Name": "a",
+                "TypeStr": "[]any",
+                "Kind": "slice"
+              }
+            ],
+            "Results": [
+              {
+                "Name": "",
+                "TypeStr": "string",
+                "IsError": false
+              }
+            ],
+            "Doc": "Sprintln formats using the default formats for its operands and returns the resulting string.\nSpaces are always added between operands and a newline is appended.\n",
+            "Filename": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt/print.go",
+            "Line": 319,
+            "SignatureHash": "a37347b721b04dc8"
+          },
+          {
+            "Package": "fmt",
+            "PackagePath": "fmt",
+            "PackageDir": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt",
+            "Name": "Appendln",
+            "Receiver": null,
+            "Params": [
+              {
+                "Name": "b",
+                "TypeStr": "[]byte",
+                "Kind": "slice"
+              },
+              {
+                "Name": "a",
+                "TypeStr": "[]any",
+                "Kind": "slice"
+              }
+            ],
+            "Results": [
+              {
+                "Name": "",
+                "TypeStr": "[]byte",
+                "IsError": false
+              }
+            ],
+            "Doc": "Appendln formats using the default formats for its operands, appends the result\nto the byte slice, and returns the updated slice. Spaces are always added\nbetween operands and a newline is appended.\n",
+            "Filename": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt/print.go",
+            "Line": 330,
+            "SignatureHash": "f5c3b4fd729ee1ba"
+          },
+          {
+            "Package": "fmt",
+            "PackagePath": "fmt",
+            "PackageDir": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt",
+            "Name": "Scan",
+            "Receiver": null,
+            "Params": [
+              {
+                "Name": "a",
+                "TypeStr": "[]any",
+                "Kind": "slice"
+              }
+            ],
+            "Results": [
+              {
+                "Name": "n",
+                "TypeStr": "int",
+                "IsError": false
+              },
+              {
+                "Name": "err",
+                "TypeStr": "error",
+                "IsError": true
+              }
+            ],
+            "Doc": "Scan scans text read from standard input, storing successive\nspace-separated values into successive arguments. Newlines count\nas space. It returns the number of items successfully scanned.\nIf that is less than the number of arguments, err will report why.\n",
+            "Filename": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt/scan.go",
+            "Line": 63,
+            "SignatureHash": "cf554190a2855404"
+          },
+          {
+            "Package": "fmt",
+            "PackagePath": "fmt",
+            "PackageDir": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt",
+            "Name": "Scanln",
+            "Receiver": null,
+            "Params": [
+              {
+                "Name": "a",
+                "TypeStr": "[]any",
+                "Kind": "slice"
+              }
+            ],
+            "Results": [
+              {
+                "Name": "n",
+                "TypeStr": "int",
+                "IsError": false
+              },
+              {
+                "Name": "err",
+                "TypeStr": "error",
+                "IsError": true
+              }
+            ],
+            "Doc": "Scanln is similar to [Scan], but stops scanning at a newline and\nafter the final item there must be a newline or EOF.\n",
+            "Filename": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt/scan.go",
+            "Line": 69,
+            "SignatureHash": "041be5e80ea85597"
+          },
+          {
+            "Package": "fmt",
+            "PackagePath": "fmt",
+            "PackageDir": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt",
+            "Name": "Scanf",
+            "Receiver": null,
+            "Params": [
+              {
+                "Name": "format",
+                "TypeStr": "string",
+                "Kind": "basic"
+              },
+              {
+                "Name": "a",
+                "TypeStr": "[]any",
+                "Kind": "slice"
+              }
+            ],
+            "Results": [
+              {
+                "Name": "n",
+                "TypeStr": "int",
+                "IsError": false
+              },
+              {
+                "Name": "err",
+                "TypeStr": "error",
+                "IsError": true
+              }
+            ],
+            "Doc": "Scanf scans text read from standard input, storing successive\nspace-separated values into successive arguments as determined by\nthe format. It returns the number of items successfully scanned.\nIf that is less than the number of arguments, err will report why.\nNewlines in the input must match newlines in the format.\nThe one exception: the verb %c always scans the next rune in the\ninput, even if it is a space (or tab etc.) or newline.\n",
+            "Filename": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt/scan.go",
+            "Line": 80,
+            "SignatureHash": "87cb661d0232bb74"
+          },
+          {
+            "Package": "fmt",
+            "PackagePath": "fmt",
+            "PackageDir": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt",
+            "Name": "Read",
+            "Receiver": {
+              "Name": "r",
+              "TypeName": "stringReader",
+              "Pointer": true
+            },
+            "Params": [
+              {
+                "Name": "b",
+                "TypeStr": "[]byte",
+                "Kind": "slice"
+              }
+            ],
+            "Results": [
+              {
+                "Name": "n",
+                "TypeStr": "int",
+                "IsError": false
+              },
+              {
+                "Name": "err",
+                "TypeStr": "error",
+                "IsError": true
+              }
+            ],
+            "Doc": "",
+            "Filename": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt/scan.go",
+            "Line": 86,
+            "SignatureHash": "09c375c5b0ccf4d4"
+          },
+          {
+            "Package": "fmt",
+            "PackagePath": "fmt",
+            "PackageDir": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt",
+            "Name": "Sscan",
+            "Receiver": null,
+            "Params": [
+              {
+                "Name": "str",
+                "TypeStr": "string",
+                "Kind": "basic"
+              },
+              {
+                "Name": "a",
+                "TypeStr": "[]any",
+                "Kind": "slice"
+              }
+            ],
+            "Results": [
+              {
+                "Name": "n",
+                "TypeStr": "int",
+                "IsError": false
+              },
+              {
+                "Name": "err",
+                "TypeStr": "error",
+                "IsError": true
+              }
+            ],
+            "Doc": "Sscan scans the argument string, storing successive space-separated\nvalues into successive arguments. Newlines count as space. It\nreturns the number of items successfully scanned. If that is less\nthan the number of arguments, err will report why.\n",
+            "Filename": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt/scan.go",
+            "Line": 99,
+            "SignatureHash": "6d123977b5df55b4"
+          },
+          {
+            "Package": "fmt",
+            "PackagePath": "fmt",
+            "PackageDir": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt",
+            "Name": "Sscanln",
+            "Receiver": null,
+            "Params": [
+              {
+                "Name": "str",
+                "TypeStr": "string",
+                "Kind": "basic"
+              },
+              {
+                "Name": "a",
+                "TypeStr": "[]any",
+                "Kind": "slice"
+              }
+            ],
+            "Results": [
+              {
+                "Name": "n",
+                "TypeStr": "int",
+                "IsError": false
+              },
+              {
+                "Name": "err",
+                "TypeStr": "error",
+                "IsError": true
+              }
+            ],
+            "Doc": "Sscanln is similar to [Sscan], but stops scanning at a newline and\nafter the final item there must be a newline or EOF.\n",
+            "Filename": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt/scan.go",
+            "Line": 105,
+            "SignatureHash": "eb5162163175315b"
+          },
+          {
+            "Package": "fmt",
+            "PackagePath": "fmt",
+            "PackageDir": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt",
+            "Name": "Sscanf",
+            "Receiver": null,
+            "Params": [
+              {
+                "Name": "str",
+                "TypeStr": "string",
+                "Kind": "basic"
+              },
+              {
+                "Name": "format",
+                "TypeStr": "string",
+                "Kind": "basic"
+              },
+              {
+                "Name": "a",
+                "TypeStr": "[]any",
+                "Kind": "slice"
+              }
+            ],
+            "Results": [
+              {
+                "Name": "n",
+                "TypeStr": "int",
+                "IsError": false
+              },
+              {
+                "Name": "err",
+                "TypeStr": "error",
+                "IsError": true
+              }
+            ],
+            "Doc": "Sscanf scans the argument string, storing successive space-separated\nvalues into successive arguments as determined by the format. It\nreturns the number of items successfully parsed.\nNewlines in the input must match newlines in the format.\n",
+            "Filename": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt/scan.go",
+            "Line": 113,
+            "SignatureHash": "b6a6a8e916d3182b"
+          },
+          {
+            "Package": "fmt",
+            "PackagePath": "fmt",
+            "PackageDir": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt",
+            "Name": "Fscan",
+            "Receiver": null,
+            "Params": [
+              {
+                "Name": "r",
+                "TypeStr": "io.Reader",
+                "Kind": "named"
+              },
+              {
+                "Name": "a",
+                "TypeStr": "[]any",
+                "Kind": "slice"
+              }
+            ],
+            "Results": [
+              {
+                "Name": "n",
+                "TypeStr": "int",
+                "IsError": false
+              },
+              {
+                "Name": "err",
+                "TypeStr": "error",
+                "IsError": true
+              }
+            ],
+            "Doc": "Fscan scans text read from r, storing successive space-separated\nvalues into successive arguments. Newlines count as space. It\nreturns the number of items successfully scanned. If that is less\nthan the number of arguments, err will report why.\n",
+            "Filename": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt/scan.go",
+            "Line": 121,
+            "SignatureHash": "8be66fc55a2804eb"
+          },
+          {
+            "Package": "fmt",
+            "PackagePath": "fmt",
+            "PackageDir": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt",
+            "Name": "Fscanln",
+            "Receiver": null,
+            "Params": [
+              {
+                "Name": "r",
+                "TypeStr": "io.Reader",
+                "Kind": "named"
+              },
+              {
+                "Name": "a",
+                "TypeStr": "[]any",
+                "Kind": "slice"
+              }
+            ],
+            "Results": [
+              {
+                "Name": "n",
+                "TypeStr": "int",
+                "IsError": false
+              },
+              {
+                "Name": "err",
+                "TypeStr": "error",
+                "IsError": true
+              }
+            ],
+            "Doc": "Fscanln is similar to [Fscan], but stops scanning at a newline and\nafter the final item there must be a newline or EOF.\n",
+            "Filename": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt/scan.go",
+            "Line": 130,
+            "SignatureHash": "03c04208be02c626"
+          },
+          {
+            "Package": "fmt",
+            "PackagePath": "fmt",
+            "PackageDir": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt",
+            "Name": "Fscanf",
+            "Receiver": null,
+            "Params": [
+              {
+                "Name": "r",
+                "TypeStr": "io.Reader",
+                "Kind": "named"
+              },
+              {
+                "Name": "format",
+                "TypeStr": "string",
+                "Kind": "basic"
+              },
+              {
+                "Name": "a",
+                "TypeStr": "[]any",
+                "Kind": "slice"
+              }
+            ],
+            "Results": [
+              {
+                "Name": "n",
+                "TypeStr": "int",
+                "IsError": false
+              },
+              {
+                "Name": "err",
+                "TypeStr": "error",
+                "IsError": true
+              }
+            ],
+            "Doc": "Fscanf scans text read from r, storing successive space-separated\nvalues into successive arguments as determined by the format. It\nreturns the number of items successfully parsed.\nNewlines in the input must match newlines in the format.\n",
+            "Filename": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt/scan.go",
+            "Line": 141,
+            "SignatureHash": "3a25902606cb0bb8"
+          },
+          {
+            "Package": "fmt",
+            "PackagePath": "fmt",
+            "PackageDir": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt",
+            "Name": "Read",
+            "Receiver": {
+              "Name": "s",
+              "TypeName": "ss",
+              "Pointer": true
+            },
+            "Params": [
+              {
+                "Name": "buf",
+                "TypeStr": "[]byte",
+                "Kind": "slice"
+              }
+            ],
+            "Results": [
+              {
+                "Name": "n",
+                "TypeStr": "int",
+                "IsError": false
+              },
+              {
+                "Name": "err",
+                "TypeStr": "error",
+                "IsError": true
+              }
+            ],
+            "Doc": "The Read method is only in ScanState so that ScanState\nsatisfies io.Reader. It will never be called when used as\nintended, so there is no need to make it actually work.\n",
+            "Filename": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt/scan.go",
+            "Line": 179,
+            "SignatureHash": "53fc9eea16ef44dd"
+          },
+          {
+            "Package": "fmt",
+            "PackagePath": "fmt",
+            "PackageDir": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt",
+            "Name": "ReadRune",
+            "Receiver": {
+              "Name": "s",
+              "TypeName": "ss",
+              "Pointer": true
+            },
+            "Params": null,
+            "Results": [
+              {
+                "Name": "r",
+                "TypeStr": "rune",
+                "IsError": false
+              },
+              {
+                "Name": "size",
+                "TypeStr": "int",
+                "IsError": false
+              },
+              {
+                "Name": "err",
+                "TypeStr": "error",
+                "IsError": true
+              }
+            ],
+            "Doc": "",
+            "Filename": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt/scan.go",
+            "Line": 183,
+            "SignatureHash": "4e2c9668c3d6bd03"
+          },
+          {
+            "Package": "fmt",
+            "PackagePath": "fmt",
+            "PackageDir": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt",
+            "Name": "Width",
+            "Receiver": {
+              "Name": "s",
+              "TypeName": "ss",
+              "Pointer": true
+            },
+            "Params": null,
+            "Results": [
+              {
+                "Name": "wid",
+                "TypeStr": "int",
+                "IsError": false
+              },
+              {
+                "Name": "ok",
+                "TypeStr": "bool",
+                "IsError": false
+              }
+            ],
+            "Doc": "",
+            "Filename": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt/scan.go",
+            "Line": 201,
+            "SignatureHash": "89a00161f10c76c9"
+          },
+          {
+            "Package": "fmt",
+            "PackagePath": "fmt",
+            "PackageDir": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt",
+            "Name": "UnreadRune",
+            "Receiver": {
+              "Name": "s",
+              "TypeName": "ss",
+              "Pointer": true
+            },
+            "Params": null,
+            "Results": [
+              {
+                "Name": "",
+                "TypeStr": "error",
+                "IsError": true
+              }
+            ],
+            "Doc": "",
+            "Filename": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt/scan.go",
+            "Line": 232,
+            "SignatureHash": "d700bc30a2253c21"
+          },
+          {
+            "Package": "fmt",
+            "PackagePath": "fmt",
+            "PackageDir": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt",
+            "Name": "Token",
+            "Receiver": {
+              "Name": "s",
+              "TypeName": "ss",
+              "Pointer": true
+            },
+            "Params": [
+              {
+                "Name": "skipSpace",
+                "TypeStr": "bool",
+                "Kind": "basic"
+              },
+              {
+                "Name": "f",
+                "TypeStr": "func(rune) bool",
+                "Kind": "func"
+              }
+            ],
+            "Results": [
+              {
+                "Name": "tok",
+                "TypeStr": "[]byte",
+                "IsError": false
+              },
+              {
+                "Name": "err",
+                "TypeStr": "error",
+                "IsError": true
+              }
+            ],
+            "Doc": "",
+            "Filename": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt/scan.go",
+            "Line": 247,
+            "SignatureHash": "e27094545bf68b44"
+          },
+          {
+            "Package": "fmt",
+            "PackagePath": "fmt",
+            "PackageDir": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt",
+            "Name": "ReadRune",
+            "Receiver": {
+              "Name": "r",
+              "TypeName": "readRune",
+              "Pointer": true
+            },
+            "Params": null,
+            "Results": [
+              {
+                "Name": "rr",
+                "TypeStr": "rune",
+                "IsError": false
+              },
+              {
+                "Name": "size",
+                "TypeStr": "int",
+                "IsError": false
+              },
+              {
+                "Name": "err",
+                "TypeStr": "error",
+                "IsError": true
+              }
+            ],
+            "Doc": "ReadRune returns the next UTF-8 encoded code point from the\nio.Reader inside r.\n",
+            "Filename": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt/scan.go",
+            "Line": 330,
+            "SignatureHash": "cd2cc360f0e119b2"
+          },
+          {
+            "Package": "fmt",
+            "PackagePath": "fmt",
+            "PackageDir": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt",
+            "Name": "UnreadRune",
+            "Receiver": {
+              "Name": "r",
+              "TypeName": "readRune",
+              "Pointer": true
+            },
+            "Params": null,
+            "Results": [
+              {
+                "Name": "",
+                "TypeStr": "error",
+                "IsError": true
+              }
+            ],
+            "Doc": "",
+            "Filename": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt/scan.go",
+            "Line": 369,
+            "SignatureHash": "0e5457ea591df8fa"
+          },
+          {
+            "Package": "fmt",
+            "PackagePath": "fmt",
+            "PackageDir": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt",
+            "Name": "SkipSpace",
+            "Receiver": {
+              "Name": "s",
+              "TypeName": "ss",
+              "Pointer": true
+            },
+            "Params": null,
+            "Results": null,
+            "Doc": "SkipSpace provides Scan methods the ability to skip space and newline\ncharacters in keeping with the current scanning mode set by format strings\nand [Scan]/[Scanln].\n",
+            "Filename": "/Users/adam.vondersaar/.goenv/versions/1.25.7/src/fmt/scan.go",
+            "Line": 420,
+            "SignatureHash": "02714e5d0ba17e4a"
+          }
+        ]
+      }
+    ]
+  ]
+}

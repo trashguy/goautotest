@@ -1,6 +1,0 @@
-{
-  "values": [
-    null
-  ],
-  "error": "invalid email \"user@\": mail: missing '@' or angle-addr"
-}

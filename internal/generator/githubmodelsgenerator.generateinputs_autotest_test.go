@@ -20,44 +20,40 @@ func TestAutotest_GitHubModelsGenerator_GenerateInputs(t *testing.T) {
 		skip      string
 	}{
 		{
-			name:      "empty_funcinfo",
-			inputJSON: `{"fn":{"Name":"","Package":"","Parameters":[],"Results":[]}}`,
+			name:      "empty_func_info",
+			inputJSON: `{"fn":{"Comments":null,"Name":"","Package":"","Parameters":null,"Returns":null,"Signature":null}}`,
 		},
 		{
-			name:      "minimal_valid_funcinfo",
-			inputJSON: `{"fn":{"Name":"TestFunction","Package":"example","Parameters":[],"Results":[]}}`,
+			name:      "nil_signature",
+			inputJSON: `{"fn":{"Comments":[],"Name":"TestFunc","Package":"main","Parameters":[],"Returns":[],"Signature":null}}`,
 		},
 		{
-			name:      "funcinfo_with_parameters",
-			inputJSON: `{"fn":{"Name":"FunctionWithParams","Package":"example","Parameters":[{"Name":"param1","Type":"int"},{"Name":"param2","Type":"string"}],"Results":[]}}`,
+			name:      "empty_parameters",
+			inputJSON: `{"fn":{"Comments":[],"Name":"SimpleFunc","Package":"example","Parameters":[],"Returns":[],"Signature":{"Name":"SimpleFunc","Params":[],"Results":[]}}}`,
 		},
 		{
-			name:      "funcinfo_with_results",
-			inputJSON: `{"fn":{"Name":"FunctionWithResults","Package":"example","Parameters":[],"Results":[{"Name":"result1","Type":"bool"},{"Name":"result2","Type":"error"}]}}`,
+			name:      "nil_parameters",
+			inputJSON: `{"fn":{"Comments":null,"Name":"TestFunc","Package":"main","Parameters":null,"Returns":null,"Signature":{"Name":"TestFunc","Params":null,"Results":null}}}`,
 		},
 		{
-			name:      "funcinfo_with_parameters_and_results",
-			inputJSON: `{"fn":{"Name":"ComplexFunction","Package":"example","Parameters":[{"Name":"param1","Type":"float64"},{"Name":"param2","Type":"[]string"}],"Results":[{"Name":"result1","Type":"map[string]int"},{"Name":"result2","Type":"error"}]}}`,
+			name:      "unicode_func_name",
+			inputJSON: `{"fn":{"Comments":["测试注释"],"Name":"测试函数","Package":"测试包","Parameters":[],"Returns":[],"Signature":{"Name":"测试函数","Params":[],"Results":[]}}}`,
 		},
 		{
-			name:      "funcinfo_with_empty_package",
-			inputJSON: `{"fn":{"Name":"NoPackageFunction","Package":"","Parameters":[],"Results":[]}}`,
+			name:      "long_func_name",
+			inputJSON: `{"fn":{"Comments":[],"Name":"VeryLongFunctionNameThatExceedsNormalLengthLimitsAndMightCauseIssues","Package":"verylongpackagename","Parameters":[],"Returns":[],"Signature":{"Name":"VeryLongFunctionNameThatExceedsNormalLengthLimitsAndMightCauseIssues","Params":[],"Results":[]}}}`,
 		},
 		{
-			name:      "funcinfo_with_long_name",
-			inputJSON: `{"fn":{"Name":"ThisIsAFunctionWithAnExcessivelyLongNameToTestBoundaryConditions","Package":"example","Parameters":[],"Results":[]}}`,
+			name:      "special_chars_in_name",
+			inputJSON: `{"fn":{"Comments":[],"Name":"func_with_$pecial_ch@rs","Package":"pkg-with-dashes","Parameters":[],"Returns":[],"Signature":{"Name":"func_with_$pecial_ch@rs","Params":[],"Results":[]}}}`,
 		},
 		{
-			name:      "funcinfo_with_unicode_name",
-			inputJSON: `{"fn":{"Name":"日本語関数","Package":"example","Parameters":[],"Results":[]}}`,
+			name:      "valid_simple_func",
+			inputJSON: `{"fn":{"Comments":["Add returns the sum of a and b"],"Name":"Add","Package":"math","Parameters":[{"Name":"a","Type":"int"},{"Name":"b","Type":"int"}],"Returns":[{"Name":"","Type":"int"}],"Signature":{"Name":"Add","Params":[{"Name":"a","Type":"int"},{"Name":"b","Type":"int"}],"Results":[{"Name":"","Type":"int"}]}}}`,
 		},
 		{
-			name:      "funcinfo_with_malformed_data",
-			inputJSON: `{"fn":{"Name":"MalformedFunction","Package":"example","Parameters":[{"Name":"param1","Type":"unknown_type"}],"Results":[{"Name":"result1","Type":"invalid_type"}]}}`,
-		},
-		{
-			name:      "funcinfo_with_duplicate_parameters",
-			inputJSON: `{"fn":{"Name":"DuplicateParamsFunction","Package":"example","Parameters":[{"Name":"param1","Type":"int"},{"Name":"param1","Type":"string"}],"Results":[]}}`,
+			name:      "complex_func_with_multiple_params",
+			inputJSON: `{"fn":{"Comments":["ProcessData processes input data with given options"],"Name":"ProcessData","Package":"data","Parameters":[{"Name":"ctx","Type":"context.Context"},{"Name":"input","Type":"string"},{"Name":"options","Type":"map[string]interface{}"}],"Returns":[{"Name":"result","Type":"string"},{"Name":"err","Type":"error"}],"Signature":{"Name":"ProcessData","Params":[{"Name":"ctx","Type":"context.Context"},{"Name":"input","Type":"string"},{"Name":"options","Type":"map[string]interface{}"}],"Results":[{"Name":"result","Type":"string"},{"Name":"err","Type":"error"}]}}}`,
 		},
 	}
 

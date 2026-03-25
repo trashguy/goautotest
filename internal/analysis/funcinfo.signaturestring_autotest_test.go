@@ -15,43 +15,43 @@ func TestAutotest_FuncInfo_SignatureString(t *testing.T) {
 	}{
 		{
 			name:      "empty_funcinfo",
-			inputJSON: `{"r":{"Name":"","Params":[],"Results":[]}}`,
+			inputJSON: `{}`,
 		},
 		{
-			name:      "valid_basic_funcinfo",
-			inputJSON: `{"r":{"Name":"Add","Params":[{"Type":"int"}],"Results":[{"Type":"int"}]}}`,
+			name:      "nil_name",
+			inputJSON: `{"Name":null}`,
 		},
 		{
-			name:      "unicode_funcinfo",
-			inputJSON: `{"r":{"Name":"計算","Params":[{"Type":"float64"}],"Results":[{"Type":"float64"}]}}`,
+			name:      "empty_name",
+			inputJSON: `{"Name":""}`,
 		},
 		{
-			name:      "long_name_funcinfo",
-			inputJSON: `{"r":{"Name":"ThisIsAVeryLongFunctionNameThatMightBreakSomething","Params":[{"Type":"string"}],"Results":[{"Type":"bool"}]}}`,
+			name:      "simple_function",
+			inputJSON: `{"Name":"testFunc","Params":[],"Returns":[]}`,
 		},
 		{
-			name:      "nil_params_results",
-			inputJSON: `{"r":{"Name":"NilTest","Params":null,"Results":null}}`,
+			name:      "function_with_params",
+			inputJSON: `{"Name":"add","Params":[{"Name":"a","Type":"int"},{"Name":"b","Type":"int"}],"Returns":[{"Type":"int"}]}`,
 		},
 		{
-			name:      "empty_params_results",
-			inputJSON: `{"r":{"Name":"EmptyTest","Params":[],"Results":[]}}`,
+			name:      "function_with_unicode_name",
+			inputJSON: `{"Name":"测试函数","Params":[],"Returns":[]}`,
 		},
 		{
-			name:      "max_params_results",
-			inputJSON: `{"r":{"Name":"MaxTest","Params":[{"Type":"int"},{"Type":"string"},{"Type":"bool"}],"Results":[{"Type":"float64"},{"Type":"error"}]}}`,
+			name:      "function_with_special_chars",
+			inputJSON: `{"Name":"func_with$special@chars","Params":[],"Returns":[]}`,
 		},
 		{
-			name:      "malformed_funcinfo",
-			inputJSON: `{"r":{"Name":"123InvalidName!","Params":[{"Type":""}],"Results":[{"Type":""}]}}`,
+			name:      "function_with_long_name",
+			inputJSON: `{"Name":"veryLongFunctionNameThatExceedsNormalLength","Params":[],"Returns":[]}`,
 		},
 		{
-			name:      "off_by_one_params",
-			inputJSON: `{"r":{"Name":"OffByOne","Params":[{"Type":"int"}],"Results":[]}}`,
+			name:      "function_with_nil_params",
+			inputJSON: `{"Name":"testFunc","Params":null,"Returns":[]}`,
 		},
 		{
-			name:      "adversarial_injection",
-			inputJSON: `{"r":{"Name":"InjectionTest","Params":[{"Type":"string"}],"Results":[{"Type":"string"}]}}`,
+			name:      "function_with_nil_returns",
+			inputJSON: `{"Name":"testFunc","Params":[],"Returns":null}`,
 		},
 	}
 
