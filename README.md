@@ -1,8 +1,29 @@
 # goautotest
 
-A Go test generation tool that uses AST analysis to discover exported functions and Claude to generate adversarial test inputs, then verifies behavior against golden JSON snapshots.
+A Go test generation tool that uses AST analysis to discover exported functions and AI to generate adversarial test inputs, then verifies behavior against golden JSON snapshots.
 
-**Claude is a build-time dependency, not a runtime dependency.** Your CI runs `go test` — fast, deterministic, no API key needed.
+**The AI is a build-time dependency, not a runtime dependency.** Your CI runs `go test` — fast, deterministic, no API key needed.
+
+## Table of Contents
+
+- [The Problem](#the-problem)
+- [How It Works](#how-it-works)
+- [Quick Start](#quick-start)
+  - [Install](#install)
+  - [Authenticate](#authenticate)
+  - [Generate, Record, Test](#generate-record-test)
+  - [Override Model or Backend](#override-model-or-backend)
+- [Excluding Functions](#excluding-functions)
+  - [Inline Directive](#inline-directive)
+  - [.goautotestignore File](#goautotestignore-file)
+- [What Gets Generated](#what-gets-generated)
+- [Determinism](#determinism)
+- [Batch Generation](#batch-generation)
+- [Backends](#backends)
+- [GitHub Actions](#github-actions)
+- [Project Structure](#project-structure)
+- [CLI Reference](#cli-reference)
+- [Supported Types](#supported-types)
 
 ## The Problem
 
@@ -12,11 +33,11 @@ goautotest solves this by **separating concerns**:
 
 | Step | Who | What |
 |------|-----|------|
-| Pick adversarial inputs | Claude | Boundary conditions, malformed data, unicode edge cases, spec corners |
+| Pick adversarial inputs | AI (Claude, GPT-4o, etc.) | Boundary conditions, malformed data, unicode edge cases |
 | Record expected outputs | Your actual code | Runs the function, captures real output to `.snap.json` |
 | Verify on every CI run | `go test` | Compares current output to golden snapshot |
 
-Claude never predicts outputs. It only picks interesting inputs.
+The AI never predicts outputs. It only picks interesting inputs.
 
 ## How It Works
 
@@ -26,8 +47,9 @@ Claude never predicts outputs. It only picks interesting inputs.
        ./...              │     your packages            │
                           │  2. Extracts exported func   │
                           │     signatures + types       │
-                          │  3. Sends to Claude API      │
-                          │  4. Claude returns adversarial│
+                          │  3. Batches by package, sends │
+                          │     to AI backend            │
+                          │  4. AI returns adversarial   │
                           │     INPUTS (never outputs)   │
                           │  5. Renders _test.go files   │
                           └──────────────────────────────┘
@@ -59,53 +81,78 @@ go install goautotest@latest
 git clone <repo> && cd goautotest && go build -o goautotest .
 ```
 
-### Generate Tests
-
-goautotest auto-detects the backend from environment variables:
+### Authenticate
 
 ```bash
-# Option 1: GitHub Models (recommended for GitHub Actions)
-export GITHUB_TOKEN=ghp_...
-goautotest generate ./...
+# OAuth login via GitHub Copilot (recommended — uses your existing subscription)
+goautotest auth login
 
-# Option 2: Anthropic API (direct)
-export ANTHROPIC_API_KEY=sk-ant-...
-goautotest generate ./...
-
-# Explicit backend + model override
-goautotest generate --backend github --model "anthropic/claude-sonnet-4" ./...
-
-# Target a specific package
-goautotest generate ./pkg/auth
+# Or set env vars directly
+export ANTHROPIC_API_KEY=sk-ant-...    # Anthropic API
+export GITHUB_TOKEN=ghp_...            # GitHub Models API
 ```
 
-### Record Golden Snapshots
+### Generate, Record, Test
 
 ```bash
-# Run the generated tests and capture actual outputs
-goautotest record ./...
+goautotest generate ./...    # AI picks adversarial inputs → _test.go files
+goautotest record ./...      # run tests, capture real outputs → .snap.json
+go test ./...                # verify against snapshots (CI runs this)
 ```
 
-### Run in CI
+### Override Model or Backend
 
 ```bash
-# No API key needed — just standard go test
-go test ./...
+# Via flags
+goautotest generate --model claude-opus-4 --backend copilot ./...
+
+# Via env vars (ideal for GitHub Actions)
+GOAUTOTEST_MODEL=claude-opus-4 GOAUTOTEST_BACKEND=copilot goautotest generate ./...
+
+# Via persistent config
+goautotest config set model claude-opus-4
+goautotest config set backend copilot
 ```
 
-### Check for Stale Tests
+## Excluding Functions
 
-```bash
-# Reports functions whose signatures changed since tests were generated
-goautotest check ./...
+Some functions shouldn't be auto-tested — network calls, filesystem side effects, complex internal types. Two ways to exclude:
+
+### Inline Directive
+
+```go
+//goautotest:skip
+func PollForToken(ctx context.Context, clientID string, deviceCode string) (*Token, error) {
+    // makes real HTTP calls — skip auto-testing
+}
 ```
+
+### `.goautotestignore` File
+
+Glob patterns, like `.gitignore` but for function names:
+
+```gitignore
+# Network functions
+*Token*
+Request*
+Poll*
+GetCopilot*
+
+# Filesystem side effects
+SaveConfig
+LoadConfig
+
+# Complex internal types
+*RenderTestFile*
+```
+
+Patterns match against function name, `Type.Method` qualified name, and `package/FuncName` paths. Files are searched up from the working directory (like `.gitignore`).
 
 ## What Gets Generated
 
 For a function like:
 
 ```go
-// Divide performs integer division, returning an error on division by zero.
 func Divide(a, b int) (int, int, error) {
     if b == 0 {
         return 0, 0, fmt.Errorf("division by zero")
@@ -114,192 +161,58 @@ func Divide(a, b int) (int, int, error) {
 }
 ```
 
-goautotest produces a `divide_autotest_test.go`:
+goautotest produces a `divide_autotest_test.go` with adversarial inputs and a golden snapshot per test case:
 
-```go
-// Code generated by goautotest. DO NOT EDIT.
-// goautotest:signature 55edda6d093a1583
-
-package examplepkg
-
-import (
-    "encoding/json"
-    "fmt"
-    "goautotest/internal/snapshot"
-    "testing"
-)
-
-type TestAutotest_Divide_input struct {
-    A int `json:"a"`
-    B int `json:"b"`
-}
-
-func TestAutotest_Divide(t *testing.T) {
-    cases := []struct {
-        name      string
-        inputJSON string
-        skip      string
-    }{
-        {name: "basic_division",    inputJSON: `{"a":10,"b":3}`},
-        {name: "divide_by_zero",    inputJSON: `{"a":42,"b":0}`},
-        {name: "both_negative",     inputJSON: `{"a":-10,"b":-3}`},
-        {name: "min_int_edge",      inputJSON: `{"a":-9223372036854775808,"b":-1}`},
-        // ... more adversarial cases
-    }
-
-    for _, tc := range cases {
-        t.Run(tc.name, func(t *testing.T) {
-            if tc.skip != "" {
-                t.Skip(tc.skip)
-            }
-
-            var input TestAutotest_Divide_input
-            if err := json.Unmarshal([]byte(tc.inputJSON), &input); err != nil {
-                t.Fatalf("failed to unmarshal inputs: %v\nJSON: %s", err, tc.inputJSON)
-            }
-
-            defer func() {
-                if r := recover(); r != nil {
-                    snapshot.Match(t, snapshot.SnapshotDir(), snapshot.Result{
-                        Error: fmt.Sprintf("panic: %v", r),
-                    })
-                }
-            }()
-
-            got, got1, err := Divide(input.A, input.B)
-            snapshot.Match(t, snapshot.SnapshotDir(), snapshot.NewResult(got, got1, err))
-        })
-    }
-}
+```
+__snapshots__/TestAutotest_Divide__basic_division.snap.json   → {"values": [3, 1]}
+__snapshots__/TestAutotest_Divide__divide_by_zero.snap.json   → {"values": [0, 0], "error": "division by zero"}
+__snapshots__/TestAutotest_Divide__min_int_edge.snap.json     → {"values": [-9223372036854775808, 0]}
 ```
 
-And golden snapshot files like `__snapshots__/TestAutotest_Divide__basic_division.snap.json`:
+Panics are caught and recorded as snapshot errors:
 
 ```json
-{
-  "values": [
-    3,
-    1
-  ]
-}
-```
-
-Or for error cases (`__snapshots__/TestAutotest_Divide__divide_by_zero.snap.json`):
-
-```json
-{
-  "values": [
-    0,
-    0
-  ],
-  "error": "division by zero"
-}
-```
-
-Panics are caught and recorded too (`__snapshots__/TestAutotest_TruncateUTF8__negative_max_runes.snap.json`):
-
-```json
-{
-  "error": "panic: runtime error: slice bounds out of range [:-1]"
-}
+{"error": "panic: runtime error: slice bounds out of range [:-1]"}
 ```
 
 ## Determinism
 
-**Test execution is fully deterministic.** Generated `_test.go` files are committed artifacts containing literal inputs. Golden `.snap.json` files are committed snapshots of real outputs. `go test` is purely mechanical comparison — no RNG, no API calls.
+**Test execution is fully deterministic.** Generated `_test.go` files contain literal inputs. Golden `.snap.json` files contain real recorded outputs. `go test` is purely mechanical comparison — no RNG, no API calls.
 
-**Test generation is NOT deterministic** — and doesn't need to be. Re-running `goautotest generate` may produce slightly different inputs from Claude. The workflow handles this:
+**Test generation is NOT deterministic** — and doesn't need to be. The workflow:
 
 ```
-goautotest generate ./...   ← Claude picks inputs (may vary between runs)
-    ↓
-git diff                    ← you review what changed
-    ↓
+goautotest generate ./...   ← AI picks inputs (may vary between runs)
 goautotest record ./...     ← capture real outputs
-    ↓
 go test ./...               ← must pass
-    ↓
-git commit                  ← this is the new frozen truth
+git commit                  ← frozen truth
 ```
 
-Each generated test file embeds a signature hash (`goautotest:signature <hash>`) computed from the function's full type signature. `goautotest check` uses this to detect when a function's signature has changed and tests need regeneration.
+Each test file embeds a `goautotest:signature <hash>` for staleness detection.
 
-## Why Claude Only Picks Inputs
+## Batch Generation
 
-The standard approach of having an LLM generate both inputs and expected outputs produces tests that are a tautology — the model re-implements the function in its head and writes down answers. These tests will never catch a bug unless the model also gets it wrong.
+Functions are batched by package — one API call per package instead of per function. This reduces token usage by ~4x (the prompt preamble is sent once, not per-function). Falls back to individual calls if batch parsing fails.
 
-By restricting Claude to **input selection only**, we get the best of both worlds:
+## Backends
 
-| What Claude is good at | What code execution is good at |
-|---|---|
-| Picking adversarial edge cases | Producing the actual correct output |
-| Understanding function semantics from names/docs | Being deterministic and reproducible |
-| Knowing RFC edge cases, unicode gotchas, overflow boundaries | Catching panics and actual runtime behavior |
-| Reasoning about what inputs are "interesting" | Recording ground truth |
+| Backend | Auth | Default model | Best for |
+|---------|------|--------------|----------|
+| `copilot` | `goautotest auth login` | `claude-sonnet-4` | Local dev (uses Copilot subscription) |
+| `github` | `GITHUB_TOKEN` env var | `openai/gpt-4o` | GitHub Actions |
+| `anthropic` | `ANTHROPIC_API_KEY` env var | `claude-sonnet-4-20250514` | Direct API access |
 
-The prompt instructs Claude to focus on:
-- Boundary conditions (zero values, empty strings, nil, max values, off-by-one)
-- Adversarial inputs (malformed data, injection attempts, unicode edge cases)
-- Spec edge cases (valid-but-unusual values per the function's implied contract)
-- Error-triggering inputs (values likely to cause validation failures)
-- Happy path (at least 1-2 normal, realistic inputs)
+Auto-detection priority: stored OAuth token > `GITHUB_TOKEN` > `ANTHROPIC_API_KEY`.
 
-## Panic Recovery
-
-Since adversarial inputs are designed to push boundaries, generated tests include panic recovery. If a function panics, the test records the panic message as a snapshot error rather than crashing the test suite. This makes panics visible and trackable — any change in panic behavior (including fixing one) will show up as a snapshot diff.
-
-## Project Structure
-
-```
-goautotest/
-├── main.go                          # CLI entry point
-├── cmd/
-│   ├── root.go                      # cobra root command + help text
-│   ├── generate.go                  # AST walk → Claude API → _test.go
-│   ├── record.go                    # go test with UPDATE_SNAPSHOTS=true
-│   └── check.go                     # staleness detection via signature hash
-├── internal/
-│   ├── analysis/
-│   │   └── walker.go                # go/ast + go/types + x/tools/go/packages
-│   ├── generator/
-│   │   ├── generator.go             # interface + shared prompt logic
-│   │   ├── anthropic.go             # Anthropic API backend
-│   │   └── github_models.go         # GitHub Models backend (OpenAI-compatible)
-│   ├── renderer/
-│   │   ├── renderer.go              # Go template → _test.go files
-│   │   └── renderer_test.go         # unit tests for rendering
-│   └── snapshot/
-│       └── snapshot.go              # golden file record/compare
-└── testdata/examplepkg/             # working example with 4 functions
-    ├── example.go
-    ├── *_autotest_test.go           # generated tests (33 cases)
-    └── __snapshots__/*.snap.json    # golden files
-```
-
-## Supported Types
-
-The AST walker and renderer handle:
-
-| Type | Input encoding | Notes |
-|------|---------------|-------|
-| Basic types (int, string, bool, float64, ...) | JSON literals | Direct mapping |
-| Structs | JSON objects | Fields matched by json tags |
-| Pointers | Value or `null` | `null` = nil pointer |
-| Slices/arrays | JSON arrays | |
-| Maps | JSON objects | |
-| `context.Context` | Auto-injected | `context.Background()` used automatically |
-| `error` return | Captured | Error string stored in snapshot |
-| Interfaces, funcs, channels | `nil` | Skipped in input generation |
-| Method receivers | TODO | Test scaffold generated with skip |
+All config can be set via flags (`--model`, `--backend`), env vars (`GOAUTOTEST_MODEL`, `GOAUTOTEST_BACKEND`), or persistent config (`goautotest config set`).
 
 ## GitHub Actions
 
-Add to your CI workflow:
+Run committed tests (no API key needed):
 
 ```yaml
 name: Tests
 on: [push, pull_request]
-
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -311,10 +224,7 @@ jobs:
       - run: go test ./...
 ```
 
-No API keys needed in CI for running tests. Tests are pure Go comparing outputs to committed snapshots.
-
-To regenerate tests in CI (optional, e.g., on a schedule), the GitHub Models backend
-uses `GITHUB_TOKEN` which is already available in every Actions run:
+Regenerate tests on a schedule:
 
 ```yaml
   regenerate:
@@ -322,14 +232,16 @@ uses `GITHUB_TOKEN` which is already available in every Actions run:
     permissions:
       contents: write
       pull-requests: write
-      models: read
+    env:
+      GOAUTOTEST_BACKEND: github
+      GOAUTOTEST_MODEL: openai/gpt-4o
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
           go-version: '1.23'
       - run: go install goautotest@latest
-      - run: goautotest generate --backend github --model "anthropic/claude-sonnet-4" ./...
+      - run: goautotest generate ./...
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - run: goautotest record ./...
@@ -340,35 +252,74 @@ uses `GITHUB_TOKEN` which is already available in every Actions run:
           branch: goautotest/update
 ```
 
-Alternatively, with the Anthropic API:
+## Project Structure
 
-```yaml
-      - run: goautotest generate --backend anthropic ./...
-        env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
 ```
-
-## Backends
-
-| Backend | Env var | Default model | Best for |
-|---------|---------|--------------|----------|
-| `github` | `GITHUB_TOKEN` | `openai/gpt-4.1` | GitHub Actions (token is free) |
-| `anthropic` | `ANTHROPIC_API_KEY` | `claude-sonnet-4-20250514` | Direct Anthropic API access |
-
-Auto-detection priority: `GITHUB_TOKEN` > `ANTHROPIC_API_KEY`. Override with `--backend`.
+goautotest/
+├── main.go                          # CLI entry point
+├── .goautotestignore                # glob patterns to skip functions
+├── cmd/
+│   ├── root.go                      # cobra root command
+│   ├── generate.go                  # AST walk → AI → _test.go (batched)
+│   ├── record.go                    # go test with UPDATE_SNAPSHOTS=true
+│   ├── check.go                     # staleness detection via signature hash
+│   ├── auth.go                      # OAuth device flow (login/status/logout)
+│   └── config.go                    # persistent config (model, backend)
+├── internal/
+│   ├── analysis/
+│   │   └── walker.go                # go/ast + go/types, skip directives, ignore patterns
+│   ├── auth/
+│   │   ├── oauth.go                 # GitHub OAuth device flow + Copilot token exchange
+│   │   ├── store.go                 # token persistence (~/.config/goautotest/)
+│   │   └── config.go                # persistent config storage
+│   ├── generator/
+│   │   ├── generator.go             # interface, batch prompt, JSON parsing
+│   │   ├── copilot.go               # Copilot API backend (batch-enabled)
+│   │   ├── anthropic.go             # Anthropic API backend
+│   │   └── github_models.go         # GitHub Models backend (OpenAI-compatible)
+│   ├── renderer/
+│   │   ├── renderer.go              # Go template → _test.go files
+│   │   └── renderer_test.go         # unit tests for rendering
+│   └── snapshot/
+│       └── snapshot.go              # golden file record/compare
+└── testdata/examplepkg/             # example target package
+    └── example.go                   # 4 exported functions for testing
+```
 
 ## CLI Reference
 
 ```
-goautotest generate [packages]   Generate test files with LLM-picked inputs
-  --backend string               Backend: 'github' or 'anthropic' (auto-detected)
-  --model string                 Model override (default depends on backend)
-  --force                        Regenerate even if signature hasn't changed
+goautotest auth login                Authenticate via GitHub OAuth device flow
+goautotest auth status               Show current auth state
+goautotest auth logout               Remove stored token
 
-goautotest record [packages]     Run tests and capture golden snapshots
+goautotest generate [packages]       Generate test files with AI-picked inputs
+  --backend string                   Backend: copilot, github, or anthropic
+  --model string                     Model override (default depends on backend)
+  --force                            Regenerate even if signature hasn't changed
 
-goautotest check [packages]      Check for stale or missing tests
+goautotest record [packages]         Run tests and capture golden snapshots
+
+goautotest check [packages]          Check for stale or missing tests
+
+goautotest config set <key> <value>  Set persistent config (model, backend)
+goautotest config get [key]          Show config values
 ```
+
+## Supported Types
+
+| Type | Input encoding | Notes |
+|------|---------------|-------|
+| Basic types (int, string, bool, float64, ...) | JSON literals | Direct mapping |
+| Structs | JSON objects | Fields matched by json tags |
+| Pointers | Value or `null` | `null` = nil pointer |
+| Slices/arrays | JSON arrays | |
+| Maps | JSON objects | |
+| `context.Context` | Auto-injected | `context.Background()` |
+| `*testing.T` | Auto-injected | Passed from test runner |
+| `error` return | Captured | Error string stored in snapshot |
+| Interfaces, funcs, channels | `nil` | Skipped in input generation |
+| Method receivers | Scaffold | `t.Skip` with TODO comment |
 
 ## License
 
