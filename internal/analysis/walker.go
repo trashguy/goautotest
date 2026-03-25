@@ -150,8 +150,11 @@ func WalkPackages(patterns []string) ([]PackageInfo, error) {
 
 		for i, file := range pkg.Syntax {
 			filename := pkg.GoFiles[i]
-			// Skip test files
+			// Skip test files and generated protobuf files
 			if strings.HasSuffix(filename, "_test.go") {
+				continue
+			}
+			if strings.HasSuffix(filename, ".pb.go") {
 				continue
 			}
 
